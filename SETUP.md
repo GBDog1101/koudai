@@ -1,0 +1,101 @@
+# 口袋 — Phase 1 setup (things you do yourself)
+
+The code is ready. These steps need **your** accounts, so Claude can't do them for you.
+Do them in order. Everything here is free.
+
+---
+
+## Step 1 — Create a Supabase project (database + login) · ~5 min
+
+1. Go to **https://supabase.com** → **Start your project** → sign up (GitHub or email).
+2. Click **New project**.
+   - Name: `koudai`
+   - Database password: click **Generate**, then save it in your password manager (you rarely need it).
+   - Region: **Northeast Asia (Tokyo)** or **Southeast Asia (Singapore)** — closest to Taiwan.
+   - Plan: **Free**.
+3. Wait ~1 minute for it to finish setting up.
+
+## Step 2 — Create the tables
+
+1. In your Supabase project, open **SQL Editor** (left sidebar) → **New query**.
+2. Open the file `supabase/migrations/0001_init.sql` in this folder, copy **everything**, paste it in.
+3. Click **Run**. You should see "Success. No rows returned".
+4. Check: **Table Editor** → `categories` should show 美食, 咖啡廳, 商店, 景點.
+
+Only run this file once. Running it again will give "already exists" errors (harmless, but nothing new happens).
+
+## Step 3 — Give the app your Supabase keys
+
+1. In Supabase: **Project Settings** (gear icon) → **API** (may be called **API Keys** / **Data API**).
+2. Copy the **Project URL** and the **anon public** key (newer projects call it the **publishable** key, starting `sb_publishable_`).
+   Never copy the `service_role` / `secret` key into this app.
+3. In this project folder, make a copy of `.env.example` named `.env.local` and fill in the two values:
+
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxx.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...   (or sb_publishable_...)
+   ```
+
+`.env.local` is already ignored by git, so your keys won't be uploaded anywhere.
+
+## Step 4 — Tell Supabase where the app lives
+
+Supabase → **Authentication** → **URL Configuration**:
+- **Site URL**: `http://localhost:3000`
+- **Redirect URLs** → **Add URL**: `http://localhost:3000/auth/callback`
+
+(When we put the app online in Phase 4, we'll add the real address here too.)
+
+## Step 5 — Start the app and log in with email
+
+In the terminal, inside this folder:
+
+```bash
+npm run dev
+```
+
+Open **http://localhost:3000**, type your email, click **寄登入連結給我**, and open the link from the email **in the same browser**.
+
+Note: Supabase's built-in email sender only allows a few emails per hour. If the email doesn't arrive, wait and try again later.
+
+---
+
+## Optional now: Google login · ~15 min
+
+Email login is enough to test Phase 1. Do this when you're ready.
+
+1. Go to **https://console.cloud.google.com** → create a project called `koudai`.
+2. **APIs & Services → OAuth consent screen** (may be called **Google Auth Platform**): choose **External**, fill in the app name `口袋` and your email. Add yourself as a **test user**.
+3. **Credentials → Create credentials → OAuth client ID** → type **Web application**.
+   - **Authorized redirect URIs** → add: `https://YOUR-PROJECT-ID.supabase.co/auth/v1/callback`
+     (Copy the exact address from Supabase → Authentication → Sign In / Providers → Google, which shows it.)
+4. Copy the **Client ID** and **Client secret**.
+5. Supabase → **Authentication → Sign In / Providers → Google** → turn on, paste both, **Save**.
+
+## Optional now: MapTiler place search · ~3 min
+
+Without this, you type place names in by hand (「自己新增」), which is fine for testing.
+With it, the search box suggests real places in Taiwan with their location. You'll need this key in Phase 2 anyway.
+
+1. Sign up at **https://cloud.maptiler.com** (Free plan — no card needed).
+2. **Account → API keys** → copy the default key.
+3. Add it to `.env.local`:  `NEXT_PUBLIC_MAPTILER_KEY=your_key`
+4. Stop `npm run dev` (Ctrl + C) and start it again.
+
+⚠️ Before launching publicly: MapTiler's free plan is for non-commercial use, and its terms limit
+how long you may store search results. Read their terms and confirm we're allowed to save place
+names + coordinates (SPEC.md asks for this check).
+
+---
+
+## Phase 1 test checklist
+
+- [ ] Log in with email
+- [ ] 我的檔案 (top right of 動態): change your display name and handle
+- [ ] Log **10 places** — try a few in the same subcategory (e.g. 4 ramen shops) so you get asked to compare
+- [ ] Use 喜歡 / 還可以 / 不太行 on different places
+- [ ] Try 「很難比,跳過」 once — the two places should get the same score
+- [ ] Log a place you already logged — it should say 你已經記錄過 and re-rank it
+- [ ] 排名: tabs and chips show the right places, best first, scores make sense
+
+Running the ranking tests yourself: `npm test`
