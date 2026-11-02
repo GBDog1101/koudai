@@ -42,3 +42,6 @@ next-env.d.ts
 
 # keep the example file (no real keys in it)
 !.env.example
+
+# copied from node_modules by scripts/copy-map-worker.mjs
+/public/maplibre-gl-worker.mjs

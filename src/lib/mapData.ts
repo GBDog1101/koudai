@@ -1,0 +1,82 @@
+// Data + filtering for the map screen.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Category, Subcategory } from "./data";
+import type { Feeling } from "./ranking";
+
+export interface MapLog {
+  id: string;
+  subcategory_id: number;
+  feeling: Feeling;
+  note: string | null;
+  rank_position: number;
+  score: number;
+  place: {
+    id: string;
+    name: string;
+    area: string | null;
+    lat: number | null;
+    lng: number | null;
+    source: string;
+  };
+}
+
+export async function loadMapLogs(supabase: SupabaseClient, userId: string): Promise<MapLog[]> {
+  const { data, error } = await supabase
+    .from("logs")
+    .select(
+      "id, subcategory_id, feeling, note, rank_position, score, place:places(id, name, area, lat, lng, source)",
+    )
+    .eq("user_id", userId);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ ...(r as unknown as MapLog), score: Number(r.score) }));
+}
+
+export interface Filters {
+  categoryId: number | null;
+  subId: number | null;
+  minScore: number | null;
+}
+
+export const NO_FILTERS: Filters = { categoryId: null, subId: null, minScore: null };
+
+/** How many filters are switched on (for the badge on the filter button). */
+export function filterCount(f: Filters): number {
+  return (f.categoryId ? 1 : 0) + (f.subId ? 1 : 0) + (f.minScore ? 1 : 0);
+}
+
+export interface Lookup {
+  categoryOfSub: Map<number, Category>;
+  sub: Map<number, Subcategory>;
+}
+
+export function buildLookup(categories: Category[]): Lookup {
+  const categoryOfSub = new Map<number, Category>();
+  const sub = new Map<number, Subcategory>();
+  for (const c of categories) {
+    for (const s of c.subcategories) {
+      categoryOfSub.set(s.id, c);
+      sub.set(s.id, s);
+    }
+  }
+  return { categoryOfSub, sub };
+}
+
+export function matches(log: MapLog, f: Filters, query: string, lookup: Lookup): boolean {
+  if (f.categoryId && lookup.categoryOfSub.get(log.subcategory_id)?.id !== f.categoryId) return false;
+  if (f.subId && log.subcategory_id !== f.subId) return false;
+  if (f.minScore && log.score < f.minScore) return false;
+  const q = query.trim().toLowerCase();
+  if (q && !log.place.name.toLowerCase().includes(q)) return false;
+  return true;
+}
+
+export const hasLocation = (l: MapLog) => l.place.lat !== null && l.place.lng !== null;
+
+/** Opens turn-by-turn directions in Apple Maps on iPhone/iPad, Google Maps elsewhere. */
+export function directionsUrl(lat: number, lng: number): string {
+  const apple = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+    && "ontouchend" in document;
+  return apple
+    ? `https://maps.apple.com/?daddr=${lat},${lng}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}

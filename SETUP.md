@@ -99,3 +99,38 @@ names + coordinates (SPEC.md asks for this check).
 - [ ] 排名: tabs and chips show the right places, best first, scores make sense
 
 Running the ranking tests yourself: `npm test`
+
+---
+
+# Phase 2 — Map
+
+## Step 1 — One small database update · ~1 min
+
+This lets you set the location of places you typed in by hand (「自己新增」).
+
+1. Supabase → **SQL Editor** → **New query**.
+2. Copy everything in `supabase/migrations/0002_place_locations.sql`, paste, **Run**.
+   You should see "Success. No rows returned".
+
+## Step 2 — Restart the app
+
+In the terminal running `npm run dev`: press **Ctrl + C**, then run `npm run dev` again.
+(Starting the app now also copies a map helper file into `public/` — that's expected.)
+
+The map uses your MapTiler key from Phase 1. The free plan has a monthly limit on map views,
+which is plenty for testing. It won't charge you; it just stops loading the map if the limit is hit.
+
+## Phase 2 test checklist
+
+- [ ] 地圖 shows a calm green map with all your places (pins when zoomed in, numbered circles when zoomed out)
+- [ ] Tap a numbered circle → the map zooms in
+- [ ] Tap a pin → card with name, 「你的拉麵第 N 名」, score, note, 導航 and 看拉麵排名
+- [ ] 導航 opens Google Maps (or Apple Maps on iPhone) with directions
+- [ ] Filter button → pick 類別, 細項, 我的分數 → 顯示 N 個地方 → only those show; 清除 resets
+- [ ] Search box finds your places by name
+- [ ] Locate button (⌖) asks permission, then shows a blue dot where you are
+- [ ] "N 個地方還沒有位置 · 設定" → pick a place → move the map so the cross is on it → 確定位置 → it appears as a pin
+- [ ] Log a new place → 完成 screen → 在地圖上看 jumps right to it
+
+Note: locate-me only works on `http://localhost:3000` or an `https://` address — not on your
+phone via the `192.168…` network address. We'll get a real https address in Phase 4.

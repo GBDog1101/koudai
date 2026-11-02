@@ -243,7 +243,7 @@ export default function LogPage() {
             看我的排名
           </Link>
           <Link
-            href="/map"
+            href={`/map?place=${placeId}`}
             className="flex min-h-12 items-center justify-center rounded-full border border-hairline bg-surface font-bold"
           >
             在地圖上看
