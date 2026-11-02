@@ -42,22 +42,28 @@ export async function searchMapTiler(
   signal?: AbortSignal,
 ): Promise<PlaceCandidate[]> {
   if (!MAPTILER_KEY) return [];
+  // language=zh (MapTiler rejects zh-Hant). types=poi = shops, restaurants, sights only.
+  // proximity = nudge results toward central Taipei; Phase 2 can use the user's location.
   const url =
     `https://api.maptiler.com/geocoding/${encodeURIComponent(query)}.json` +
-    `?key=${MAPTILER_KEY}&country=tw&language=zh-Hant&limit=6`;
+    `?key=${MAPTILER_KEY}&country=tw&language=zh&types=poi&limit=6&proximity=121.5654,25.033`;
   const res = await fetch(url, { signal });
   if (!res.ok) return [];
   const json = (await res.json()) as { features: MapTilerFeature[] };
-  return json.features.map((f) => ({
-    name: f.text,
-    lng: f.center[0],
-    lat: f.center[1],
-    address: f.place_name,
-    area: pickContext(f, ["neighbourhood", "locality", "municipal_district", "place"]),
-    city: pickContext(f, ["municipality", "county", "region"]),
-    source: "maptiler",
-    source_id: f.id,
-  }));
+  return json.features.map((f) => {
+    const district = pickContext(f, ["joint_municipality", "municipality"]); // e.g. 信義區
+    const street = pickContext(f, ["address"]); // e.g. 信義路五段
+    return {
+      name: f.text,
+      lng: f.center[0],
+      lat: f.center[1],
+      address: [district, street].filter(Boolean).join(" ") || null,
+      area: district ?? pickContext(f, ["neighbourhood", "place"]),
+      city: pickContext(f, ["region", "county"]), // e.g. 臺北市
+      source: "maptiler",
+      source_id: f.id,
+    };
+  });
 }
 
 /** Make sure the chosen place is saved in our database; returns its id. */
