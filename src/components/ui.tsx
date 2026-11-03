@@ -41,7 +41,7 @@ export function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium ${
+      className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-medium ${
         selected ? "border-ink bg-ink text-white" : "border-hairline bg-surface text-ink"
       }`}
     >

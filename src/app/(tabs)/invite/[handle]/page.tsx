@@ -59,7 +59,7 @@ export default function InvitePage() {
       ) : status === "friends" ? (
         <>
           <p className="mt-6 text-sm">你們已經是朋友了。</p>
-          <Link href="/" className="mt-4 font-bold">
+          <Link href="/feed" className="mt-4 font-bold">
             看朋友動態 →
           </Link>
         </>

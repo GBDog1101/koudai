@@ -102,9 +102,6 @@ export default function FeedPage() {
           <Link href="/friends" className="flex min-h-11 items-center px-2 text-sm font-medium text-muted">
             朋友
           </Link>
-          <Link href="/profile" className="flex min-h-11 items-center px-2 text-sm font-medium text-muted">
-            我的檔案
-          </Link>
         </nav>
       </header>
 
@@ -171,14 +168,14 @@ export default function FeedPage() {
                         isSaved ? "bg-ink text-white" : "border border-hairline bg-surface"
                       }`}
                     >
-                      {isSaved ? "已存到口袋" : "存到口袋"}
+                      {isSaved ? "已想去" : "想去"}
                     </button>
                     {item.place.lat !== null && (
                       <Link
                         href={`/map?log=${item.rankingId}`}
                         className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-hairline bg-surface text-sm font-bold"
                       >
-                        在地圖上看
+                        我也去過
                       </Link>
                     )}
                   </div>

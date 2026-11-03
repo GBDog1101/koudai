@@ -92,12 +92,12 @@ export function SavedList({ items, onRemove }: { items: SavedPlace[]; onRemove: 
     <Card className="px-5">
       {items.map((i) => (
         <div key={i.place_id} className="flex items-center gap-3 border-b border-divider py-3 last:border-0">
-          <div className="min-w-0 flex-1">
+          <Link href={`/map?place=${i.place_id}`} className="min-w-0 flex-1">
             <p className="truncate font-serif text-[17px] font-bold">{i.place.name}</p>
             {i.place.area && <p className="text-xs text-muted">{i.place.area}</p>}
-          </div>
+          </Link>
           <Link
-            href={`/log?place=${i.place_id}`}
+            href={`/map?place=${i.place_id}&record=1`}
             className="flex min-h-10 items-center rounded-full bg-ink px-4 text-sm font-bold text-white"
           >
             去過了

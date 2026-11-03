@@ -40,7 +40,9 @@ export interface Ranking {
   rank_position: number;
   score: number;
   visibility: "private" | "friends";
-  place: Pick<Place, "name" | "area">;
+  /** Date of the most recent visit (YYYY-MM-DD). */
+  last_visited: string | null;
+  place: Pick<Place, "name" | "area" | "lat">;
 }
 
 interface VisitNote {
@@ -79,11 +81,17 @@ export async function loadCategories(supabase: SupabaseClient): Promise<Category
 /** Postgres returns numeric columns as strings; turn score into a number, pick the latest note. */
 export function normalizeRanking(row: Record<string, unknown>): Ranking {
   const { visits, ...rest } = row as { visits?: VisitNote[] };
-  return { ...(rest as unknown as Ranking), score: Number(row.score), note: latestNote(visits) };
+  const last = (visits ?? []).map((v) => v.visited_on).sort().at(-1) ?? null;
+  return {
+    ...(rest as unknown as Ranking),
+    score: Number(row.score),
+    note: latestNote(visits),
+    last_visited: last,
+  };
 }
 
 export const RANKING_COLUMNS =
-  "id, place_id, subcategory_id, feeling, rank_position, score, visibility, place:places(name, area), visits(public_note, visited_on, created_at)";
+  "id, place_id, subcategory_id, feeling, rank_position, score, visibility, place:places(name, area, lat), visits(public_note, visited_on, created_at)";
 
 /** Random id that also works on http:// (crypto.randomUUID needs https). */
 export function newId(): string {

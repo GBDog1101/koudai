@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// SPEC v2: 動態 · 地圖 · 口袋 · 我的. Pages that belong to a tab light it up too.
 const TABS = [
-  { href: "/", label: "動態" },
-  { href: "/map", label: "地圖" },
-  { href: "/log", label: "記錄" },
-  { href: "/rankings", label: "排名" },
+  { href: "/feed", label: "動態", also: ["/friends", "/invite"] },
+  { href: "/map", label: "地圖", also: [] },
+  { href: "/pocket", label: "口袋", also: [] },
+  { href: "/me", label: "我的", also: [] },
 ];
 
 export default function BottomNav() {
@@ -17,7 +18,7 @@ export default function BottomNav() {
     <nav className="fixed bottom-0 left-1/2 z-20 w-full max-w-[430px] -translate-x-1/2 border-t border-hairline bg-surface pb-[env(safe-area-inset-bottom)]">
       <ul className="flex">
         {TABS.map((tab) => {
-          const active = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+          const active = [tab.href, ...tab.also].some((p) => pathname.startsWith(p));
           return (
             <li key={tab.href} className="flex-1">
               <Link

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SharingCard } from "@/components/ProfileExtras";
@@ -57,7 +58,7 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <h1 className="mb-6 font-serif text-2xl font-bold">我的檔案</h1>
+      <h1 className="mb-6 font-serif text-2xl font-bold">我的</h1>
       <Card className="p-6">
         <form onSubmit={save} className="flex flex-col gap-4">
           <div className="flex items-center gap-4">
@@ -88,6 +89,13 @@ export default function ProfilePage() {
           {message && <p className="text-sm text-muted">{message}</p>}
         </form>
       </Card>
+      <Link
+        href="/friends"
+        className="mt-6 flex min-h-14 items-center justify-between rounded-[22px] bg-surface px-6 font-medium shadow-[0_6px_20px_rgba(30,36,51,0.07)]"
+      >
+        朋友與邀請
+        <span className="text-muted">→</span>
+      </Link>
       <SharingCard userId={userId} />
       <Button variant="secondary" className="mt-6 w-full" onClick={signOut}>
         登出

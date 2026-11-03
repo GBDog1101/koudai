@@ -13,6 +13,12 @@ const ICONS: Record<string, string> = {
   景點: '<path d="M3 19.5 9.5 9l4 6 2.5-3.5 5 8Z"/>',
 };
 
+/** The icon's SVG path data (24×24 box), for drawing it onto a canvas. */
+export function iconPaths(categoryName: string): string[] {
+  const svg = ICONS[categoryName] ?? "";
+  return [...svg.matchAll(/d="([^"]+)"/g)].map((m) => m[1]);
+}
+
 export function iconSvg(categoryName: string, color: string, size = 20): string {
   const paths = ICONS[categoryName] ?? '<circle cx="12" cy="12" r="5"/>';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;

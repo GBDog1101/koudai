@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import MapView from "@/components/map/MapView";
+import MapScreen from "@/components/map/MapScreen";
 
-// 地圖 (Map)
+// 地圖 (Map) — the home of logging.
 export default function MapPage() {
   return (
     <Suspense>
-      <MapView />
+      <MapScreen />
     </Suspense>
   );
 }

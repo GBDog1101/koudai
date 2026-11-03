@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // SPEC v2: the app opens on 地圖. Old v1 addresses still work.
+  async redirects() {
+    return [
+      { source: "/", destination: "/map", permanent: false },
+      { source: "/log", destination: "/map", permanent: false },
+      { source: "/rankings", destination: "/pocket?tab=rank", permanent: false },
+      { source: "/profile", destination: "/me", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

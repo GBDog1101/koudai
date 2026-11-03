@@ -10,6 +10,7 @@ export interface MapLog {
   note: string | null;
   rank_position: number;
   score: number;
+  visibility: "private" | "friends";
   place: {
     id: string;
     name: string;
@@ -23,7 +24,7 @@ export interface MapLog {
 }
 
 const MAP_LOG_COLUMNS =
-  "id, subcategory_id, feeling, rank_position, score, place:places(id, name, area, lat, lng, source), visits(public_note, visited_on, created_at)";
+  "id, subcategory_id, feeling, rank_position, score, visibility, place:places(id, name, area, lat, lng, source), visits(public_note, visited_on, created_at)";
 
 type MapRow = Omit<MapLog, "note"> & { visits?: Parameters<typeof latestNote>[0] };
 function toMapLog(row: MapRow): MapLog {
