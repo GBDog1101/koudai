@@ -14,6 +14,7 @@ import {
   directionsUrl,
   filterCount,
   hasLocation,
+  loadFriendLog,
   loadMapLogs,
   matches,
   type Filters,
@@ -28,6 +29,7 @@ import {
   type PinInfo,
 } from "@/lib/mapMarkers";
 import { buildMapStyle } from "@/lib/mapStyle";
+import { loadSavedPlaceIds, setSaved } from "@/lib/saves";
 import { createClient } from "@/lib/supabase/client";
 
 const KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY;
@@ -36,7 +38,9 @@ const TAIPEI: [number, number] = [121.5654, 25.04];
 type MarkerEntry = { marker: Marker; el: HTMLElement; info?: PinInfo; logId?: string };
 
 export default function MapView() {
-  const focusPlaceId = useSearchParams().get("place");
+  const params = useSearchParams();
+  const focusPlaceId = params.get("place");
+  const focusLogId = params.get("log"); // a friend's place from the feed
 
   // ── data ──
   const [categories, setCategories] = useState<Category[]>([]);
@@ -53,6 +57,7 @@ export default function MapView() {
   const [missingOpen, setMissingOpen] = useState(false);
   const [placing, setPlacing] = useState<MapLog | null>(null);
   const [notice, setNotice] = useState("");
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
   // ── map objects (not React state: MapLibre manages them) ──
   const containerRef = useRef<HTMLDivElement>(null);
@@ -68,7 +73,7 @@ export default function MapView() {
     () => logs.filter((l) => hasLocation(l) && matches(l, filters, query, lookup)),
     [logs, filters, query, lookup],
   );
-  const missing = useMemo(() => logs.filter((l) => !hasLocation(l)), [logs]);
+  const missing = useMemo(() => logs.filter((l) => !hasLocation(l) && !l.ownerName), [logs]);
   const selected = logs.find((l) => l.id === selectedId) ?? null;
 
   // Latest values for MapLibre callbacks, which are created once.
@@ -80,15 +85,22 @@ export default function MapView() {
     const supabase = createClient();
     (async () => {
       const { data } = await supabase.auth.getUser();
-      const [cats, mapLogs] = await Promise.all([
+      const [cats, mapLogs, saved] = await Promise.all([
         loadCategories(supabase),
         loadMapLogs(supabase, data.user?.id ?? ""),
+        loadSavedPlaceIds(supabase),
       ]);
+      // Opened from a friend's feed card: add their place to the map too.
+      if (focusLogId && !mapLogs.some((l) => l.id === focusLogId)) {
+        const friendLog = await loadFriendLog(supabase, focusLogId);
+        if (friendLog) mapLogs.push(friendLog);
+      }
       setCategories(cats);
+      setSavedIds(saved);
       setLogs(mapLogs);
       setLoaded(true);
     })().catch((e) => setError("讀取資料失敗:" + (e as Error).message));
-  }, []);
+  }, [focusLogId]);
 
   // ── draw pins + clusters for whatever the map currently shows ──
   const updateMarkers = useCallback(() => {
@@ -235,7 +247,9 @@ export default function MapView() {
     const map = mapRef.current;
     if (!mapReady || !loaded || !map || didInitialView.current) return;
     didInitialView.current = true;
-    const focus = logs.find((l) => l.place.id === focusPlaceId && hasLocation(l));
+    const focus = logs.find(
+      (l) => (l.id === focusLogId || l.place.id === focusPlaceId) && hasLocation(l),
+    );
     if (focus) {
       setSelectedId(focus.id);
       map.jumpTo({ center: [focus.place.lng!, focus.place.lat!], zoom: 16 });
@@ -256,7 +270,7 @@ export default function MapView() {
         { padding: { top: 140, bottom: 80, left: 60, right: 80 }, maxZoom: 15, duration: 0 },
       );
     }
-  }, [mapReady, loaded, logs, focusPlaceId]);
+  }, [mapReady, loaded, logs, focusPlaceId, focusLogId]);
 
   // ── highlight the selected pin ──
   useEffect(() => {
@@ -264,6 +278,19 @@ export default function MapView() {
       if (m.info && m.logId) setPinSelected(m.el, m.info, m.logId === selectedId);
     });
   }, [selectedId]);
+
+  async function toggleSave(placeId: string) {
+    const next = !savedIds.has(placeId);
+    const copy = new Set(savedIds);
+    if (next) copy.add(placeId);
+    else copy.delete(placeId);
+    setSavedIds(copy);
+    try {
+      await setSaved(createClient(), placeId, next);
+    } catch {
+      setSavedIds(savedIds);
+    }
+  }
 
   function flyToLog(log: MapLog) {
     setQuery("");
@@ -497,7 +524,7 @@ export default function MapView() {
             <div className="min-w-0">
               <p className="truncate font-serif text-xl font-bold">{selected.place.name}</p>
               <p className="text-sm text-muted">
-                你的{selSub.name}第 {selected.rank_position} 名
+                {selected.ownerName ?? "你"}的{selSub.name}第 {selected.rank_position} 名
               </p>
             </div>
             <ScoreRing score={selected.score} color={selCat.color_ring} size={52} />
@@ -512,12 +539,22 @@ export default function MapView() {
             >
               導航
             </a>
-            <Link
-              href={`/rankings?cat=${selCat.id}&sub=${selSub.id}`}
-              className="flex min-h-12 flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-bold text-white"
-            >
-              看{selSub.name}排名
-            </Link>
+            {selected.ownerName ? (
+              <button
+                onClick={() => toggleSave(selected.place.id)}
+                aria-pressed={savedIds.has(selected.place.id)}
+                className="flex min-h-12 flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-bold text-white"
+              >
+                {savedIds.has(selected.place.id) ? "已存到口袋" : "存到口袋"}
+              </button>
+            ) : (
+              <Link
+                href={`/rankings?cat=${selCat.id}&sub=${selSub.id}`}
+                className="flex min-h-12 flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-bold text-white"
+              >
+                看{selSub.name}排名
+              </Link>
+            )}
           </div>
         </Card>
       )}

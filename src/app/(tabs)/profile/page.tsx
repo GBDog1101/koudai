@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SharingCard } from "@/components/ProfileExtras";
 import { Button, Card } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 
@@ -87,6 +88,7 @@ export default function ProfilePage() {
           {message && <p className="text-sm text-muted">{message}</p>}
         </form>
       </Card>
+      <SharingCard userId={userId} />
       <Button variant="secondary" className="mt-6 w-full" onClick={signOut}>
         登出
       </Button>

@@ -38,6 +38,7 @@ export interface Log {
   note: string | null;
   rank_position: number;
   score: number;
+  visibility: "private" | "friends";
   place: Pick<Place, "name" | "area">;
 }
 
@@ -65,7 +66,7 @@ export function normalizeLog(row: Record<string, unknown>): Log {
 }
 
 export const LOG_COLUMNS =
-  "id, place_id, subcategory_id, feeling, note, rank_position, score, place:places(name, area)";
+  "id, place_id, subcategory_id, feeling, note, rank_position, score, visibility, place:places(name, area)";
 
 /** Random id that also works on http:// (crypto.randomUUID needs https). */
 export function newId(): string {

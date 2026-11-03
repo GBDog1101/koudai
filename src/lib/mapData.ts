@@ -18,14 +18,34 @@ export interface MapLog {
     lng: number | null;
     source: string;
   };
+  /** Set when this is a friend's place (opened from the feed), e.g. "小明". */
+  ownerName?: string;
+}
+
+const MAP_LOG_COLUMNS =
+  "id, subcategory_id, feeling, note, rank_position, score, place:places(id, name, area, lat, lng, source)";
+
+/** One friend's log, opened from the feed. The database only allows it for mutual friends. */
+export async function loadFriendLog(supabase: SupabaseClient, logId: string): Promise<MapLog | null> {
+  const { data } = await supabase
+    .from("logs")
+    .select(MAP_LOG_COLUMNS + ", user_id")
+    .eq("id", logId)
+    .maybeSingle();
+  if (!data) return null;
+  const row = data as unknown as MapLog & { user_id: string };
+  const { data: owner } = await supabase
+    .from("profiles")
+    .select("display_name")
+    .eq("id", row.user_id)
+    .maybeSingle();
+  return { ...row, score: Number(row.score), ownerName: owner?.display_name ?? "朋友" };
 }
 
 export async function loadMapLogs(supabase: SupabaseClient, userId: string): Promise<MapLog[]> {
   const { data, error } = await supabase
     .from("logs")
-    .select(
-      "id, subcategory_id, feeling, note, rank_position, score, place:places(id, name, area, lat, lng, source)",
-    )
+    .select(MAP_LOG_COLUMNS)
     .eq("user_id", userId);
   if (error) throw error;
   return (data ?? []).map((r) => ({ ...(r as unknown as MapLog), score: Number(r.score) }));

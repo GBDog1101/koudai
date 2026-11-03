@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import PlaceSearch from "@/components/PlaceSearch";
 import { Button, Card, Chip, ScoreRing } from "@/components/ui";
 import {
@@ -30,8 +31,19 @@ import {
 import { createClient } from "@/lib/supabase/client";
 
 type Step = "form" | "compare" | "done";
+type Visibility = "private" | "friends";
+const VISIBILITY_KEY = "koudai_visibility";
 
 export default function LogPage() {
+  return (
+    <Suspense>
+      <LogFlow />
+    </Suspense>
+  );
+}
+
+function LogFlow() {
+  const placeParam = useSearchParams().get("place");
   const [categories, setCategories] = useState<Category[]>([]);
   const [step, setStep] = useState<Step>("form");
   const [error, setError] = useState("");
@@ -45,6 +57,7 @@ export default function LogPage() {
   const [subId, setSubId] = useState<number | null>(null);
   const [feeling, setFeeling] = useState<Feeling | null>(null);
   const [note, setNote] = useState("");
+  const [visibility, setVisibility] = useState<Visibility>("private");
 
   // Compare
   const [placeId, setPlaceId] = useState("");
@@ -61,7 +74,27 @@ export default function LogPage() {
     loadCategories(createClient())
       .then(setCategories)
       .catch(() => setError("讀不到類別。資料庫設定好了嗎?(見 SETUP.md)"));
+    try {
+      if (localStorage.getItem(VISIBILITY_KEY) === "friends") setVisibility("friends");
+    } catch {
+      // storage unavailable — keep the default
+    }
   }, []);
+
+  // Opened as /log?place=<id> (e.g. from 存到口袋): start with that place filled in.
+  useEffect(() => {
+    if (!placeParam || !userId || categories.length === 0) return;
+    createClient()
+      .from("places")
+      .select("id, name, lat, lng, address, area, city, source, source_id")
+      .eq("id", placeParam)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) pickPlace(data as PlaceCandidate);
+      });
+    // pickPlace only needs userId + categories, which are in the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeParam, userId, categories]);
 
   const category = categories.find((c) => c.id === categoryId) ?? null;
   const sub = category?.subcategories.find((s) => s.id === subId) ?? null;
@@ -85,6 +118,7 @@ export default function LogPage() {
       setSubId(log.subcategory_id);
       setFeeling(log.feeling);
       setNote(log.note ?? "");
+      setVisibility(log.visibility);
     }
   }
 
@@ -162,10 +196,24 @@ export default function LogPage() {
     }
 
     const { error } = await supabase.rpc("save_log", {
-      p_log: { id: logId, place_id: pid, subcategory_id: subId, feeling: s.feeling, note: note.trim() },
+      p_log: {
+        id: logId,
+        place_id: pid,
+        subcategory_id: subId,
+        feeling: s.feeling,
+        note: note.trim(),
+        visibility,
+      },
       p_ranks: ranks.map(({ id, rank_position, score }) => ({ id, rank_position, score })),
     });
     if (error) throw error;
+    // Been there now, so it no longer belongs on the 想去 list.
+    await supabase.from("saves").delete().eq("place_id", pid);
+    try {
+      localStorage.setItem(VISIBILITY_KEY, visibility);
+    } catch {
+      // ignore
+    }
     setResult(ranks.find((r) => r.id === logId)!);
     setStep("done");
   }
@@ -335,7 +383,7 @@ export default function LogPage() {
         </div>
       </section>
 
-      <section className="mb-8">
+      <section className="mb-6">
         <p className="section-label mb-3">一句話(選填)</p>
         <input
           value={note}
@@ -344,6 +392,34 @@ export default function LogPage() {
           placeholder="湯頭很濃,排隊值得"
           className="min-h-12 w-full rounded-full border border-hairline bg-surface px-5 outline-none focus:border-ink"
         />
+      </section>
+
+      <section className="mb-8">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={visibility === "friends"}
+          onClick={() => setVisibility(visibility === "friends" ? "private" : "friends")}
+          className="flex min-h-12 w-full items-center justify-between gap-4 text-left"
+        >
+          <span>
+            <span className="block font-medium">朋友可以看到</span>
+            <span className="block text-xs text-muted">
+              {visibility === "friends" ? "互相追蹤的朋友會在動態看到這個地方" : "只有你自己看得到"}
+            </span>
+          </span>
+          <span
+            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+              visibility === "friends" ? "bg-ink" : "bg-hairline"
+            }`}
+          >
+            <span
+              className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                visibility === "friends" ? "left-6" : "left-1"
+              }`}
+            />
+          </span>
+        </button>
       </section>
 
       <Button

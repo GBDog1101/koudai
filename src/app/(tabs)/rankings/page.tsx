@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { SavedList, useSavedPlaces } from "@/components/ProfileExtras";
+import ShareListSheet from "@/components/ShareListSheet";
 import { Card, Chip, ScoreRing } from "@/components/ui";
 import { LOG_COLUMNS, loadCategories, normalizeLog, type Category, type Log } from "@/lib/data";
 import { createClient } from "@/lib/supabase/client";
@@ -21,6 +23,9 @@ function Rankings() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  const saved = useSavedPlaces();
+  const showSaved = params.get("view") === "saved";
 
   useEffect(() => {
     const supabase = createClient();
@@ -72,10 +77,49 @@ function Rankings() {
     <div>
       <header className="mb-5 flex items-center justify-between">
         <h1 className="font-serif text-2xl font-bold">我的排名</h1>
-        <button disabled className="min-h-11 text-sm font-medium text-muted-2" title="Phase 3">
-          分享清單
-        </button>
+        {!showSaved && (
+          <button
+            onClick={() => setSharing(true)}
+            disabled={!category || rows.length === 0}
+            className="min-h-11 text-sm font-bold disabled:text-muted-2"
+          >
+            分享清單
+          </button>
+        )}
       </header>
+
+      {/* 排名 / 想去 */}
+      <div className="mb-5 flex gap-6 border-b border-divider" role="tablist">
+        {[
+          { label: "排名", active: !showSaved, href: `/rankings${catId ? `?cat=${catId}` : ""}` },
+          { label: `想去 ${saved.items?.length ?? ""}`, active: showSaved, href: "/rankings?view=saved" },
+        ].map((t) => (
+          <button
+            key={t.label}
+            role="tab"
+            aria-selected={t.active}
+            onClick={() => router.replace(t.href, { scroll: false })}
+            className={`-mb-px min-h-11 border-b-2 text-[15px] font-bold ${
+              t.active ? "border-ink text-ink" : "border-transparent text-muted-2"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {showSaved && saved.items && <SavedList items={saved.items} onRemove={saved.remove} />}
+      {!showSaved && (
+      <>
+
+      {sharing && category && (
+        <ShareListSheet
+          categoryId={category.id}
+          subId={subId}
+          title={subId ? subName(subId) : category.name}
+          onClose={() => setSharing(false)}
+        />
+      )}
 
       {/* Category tabs */}
       <div className="mb-4 flex rounded-full bg-surface p-1 shadow-[0_6px_20px_rgba(30,36,51,0.07)]">
@@ -146,6 +190,8 @@ function Rankings() {
             去記錄 →
           </Link>
         </Card>
+      )}
+      </>
       )}
     </div>
   );

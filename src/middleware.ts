@@ -6,8 +6,9 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function middleware(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const isPublic =
-    request.nextUrl.pathname.startsWith("/login") || request.nextUrl.pathname.startsWith("/auth");
+  const { pathname, search } = request.nextUrl;
+  // Pages anyone can open without logging in. /share = read-only shared lists.
+  const isPublic = ["/login", "/auth", "/share"].some((p) => pathname.startsWith(p));
 
   if (!url || !key) {
     // Supabase keys not set yet — show the login page, which explains what to do.
@@ -32,7 +33,12 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user && !isPublic) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const redirect = NextResponse.redirect(new URL("/login", request.url));
+    // Remember where they were going (e.g. a friend's invite link) so login can send them back.
+    if (pathname !== "/") {
+      redirect.cookies.set("koudai_next", pathname + search, { path: "/", maxAge: 60 * 30, sameSite: "lax" });
+    }
+    return redirect;
   }
   return response;
 }

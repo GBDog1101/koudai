@@ -44,7 +44,11 @@ export default function LoginPage() {
     });
     if (error) {
       setStatus("error");
-      setMessage(error.message);
+      setMessage(
+        /rate limit/i.test(error.message)
+          ? "登入信寄太多次了,請稍等一小時左右再試,或改用 Google 登入。"
+          : "寄信失敗:" + error.message,
+      );
     } else {
       setStatus("sent");
     }
