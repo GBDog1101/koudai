@@ -29,6 +29,7 @@ import {
   type PinInfo,
 } from "@/lib/mapMarkers";
 import { buildMapStyle } from "@/lib/mapStyle";
+import { overallRank } from "@/lib/ranking";
 import { loadSavedPlaceIds, setSaved } from "@/lib/saves";
 import { createClient } from "@/lib/supabase/client";
 
@@ -524,7 +525,12 @@ export default function MapView() {
             <div className="min-w-0">
               <p className="truncate font-serif text-xl font-bold">{selected.place.name}</p>
               <p className="text-sm text-muted">
-                {selected.ownerName ?? "你"}的{selSub.name}第 {selected.rank_position} 名
+                {selected.ownerName
+                  ? `${selected.ownerName} 的${selSub.name}評分`
+                  : `你的${selSub.name}第 ${overallRank(
+                      selected,
+                      logs.filter((l) => !l.ownerName && l.subcategory_id === selected.subcategory_id),
+                    )} 名`}
               </p>
             </div>
             <ScoreRing score={selected.score} color={selCat.color_ring} size={52} />

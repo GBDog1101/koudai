@@ -1,6 +1,6 @@
 // Data + filtering for the map screen.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Category, Subcategory } from "./data";
+import { latestNote, type Category, type Subcategory } from "./data";
 import type { Feeling } from "./ranking";
 
 export interface MapLog {
@@ -23,32 +23,38 @@ export interface MapLog {
 }
 
 const MAP_LOG_COLUMNS =
-  "id, subcategory_id, feeling, note, rank_position, score, place:places(id, name, area, lat, lng, source)";
+  "id, subcategory_id, feeling, rank_position, score, place:places(id, name, area, lat, lng, source), visits(public_note, visited_on, created_at)";
+
+type MapRow = Omit<MapLog, "note"> & { visits?: Parameters<typeof latestNote>[0] };
+function toMapLog(row: MapRow): MapLog {
+  const { visits, ...rest } = row;
+  return { ...rest, score: Number(row.score), note: latestNote(visits) };
+}
 
 /** One friend's log, opened from the feed. The database only allows it for mutual friends. */
 export async function loadFriendLog(supabase: SupabaseClient, logId: string): Promise<MapLog | null> {
   const { data } = await supabase
-    .from("logs")
+    .from("rankings")
     .select(MAP_LOG_COLUMNS + ", user_id")
     .eq("id", logId)
     .maybeSingle();
   if (!data) return null;
-  const row = data as unknown as MapLog & { user_id: string };
+  const row = data as unknown as MapRow & { user_id: string };
   const { data: owner } = await supabase
     .from("profiles")
     .select("display_name")
     .eq("id", row.user_id)
     .maybeSingle();
-  return { ...row, score: Number(row.score), ownerName: owner?.display_name ?? "朋友" };
+  return { ...toMapLog(row), ownerName: owner?.display_name ?? "朋友" };
 }
 
 export async function loadMapLogs(supabase: SupabaseClient, userId: string): Promise<MapLog[]> {
   const { data, error } = await supabase
-    .from("logs")
+    .from("rankings")
     .select(MAP_LOG_COLUMNS)
     .eq("user_id", userId);
   if (error) throw error;
-  return (data ?? []).map((r) => ({ ...(r as unknown as MapLog), score: Number(r.score) }));
+  return (data ?? []).map((r) => toMapLog(r as unknown as MapRow));
 }
 
 export interface Filters {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   answer,
+  compareRank,
+  overallRank,
   bucketScores,
   currentComparison,
   placeNewItem,
@@ -33,8 +35,7 @@ function rankByTaste(trueOrder: string[], feeling: Feeling = "like") {
   return { items: items as RankUpdate[], maxQuestions };
 }
 
-const order = (items: RankUpdate[]) =>
-  [...items].sort((a, b) => a.rank_position - b.rank_position).map((i) => i.id);
+const order = (items: RankUpdate[]) => [...items].sort(compareRank).map((i) => i.id);
 
 describe("bucketScores", () => {
   it("puts a single item at the top of its bucket", () => {
@@ -147,10 +148,17 @@ describe("buckets across the subcategory", () => {
       const s = startSession(items, feeling);
       items = placeNewItem(items, id, feeling, s.placement!);
     }
-    const byId = Object.fromEntries((items as RankUpdate[]).map((r) => [r.id, r]));
+    const all = items as RankUpdate[];
+    const byId = Object.fromEntries(all.map((r) => [r.id, r]));
+    // Stored per feeling group…
     expect(byId.great).toMatchObject({ rank_position: 1, score: 10 });
-    expect(byId.meh).toMatchObject({ rank_position: 2, score: 6.6 });
-    expect(byId.bad).toMatchObject({ rank_position: 3, score: 3.3 });
+    expect(byId.meh).toMatchObject({ rank_position: 1, score: 6.6 });
+    expect(byId.bad).toMatchObject({ rank_position: 1, score: 3.3 });
+    // …shown as the place in the whole subcategory.
+    expect(overallRank(byId.great, all)).toBe(1);
+    expect(overallRank(byId.meh, all)).toBe(2);
+    expect(overallRank(byId.bad, all)).toBe(3);
+    expect(order(all)).toEqual(["great", "meh", "bad"]);
   });
 
   it("only changes scores inside the new item's bucket", () => {
@@ -163,7 +171,8 @@ describe("buckets across the subcategory", () => {
     const byId = Object.fromEntries(result.map((r) => [r.id, r]));
     expect(byId.l1.score).toBe(10);
     expect(byId.l2.score).toBe(6.7);
-    expect(byId.o1).toMatchObject({ rank_position: 3, score: 6.6 });
+    expect(byId.o1).toMatchObject({ rank_position: 1, score: 6.6 });
+    expect(overallRank(byId.o1, result)).toBe(3);
   });
 });
 
@@ -178,6 +187,19 @@ describe("progress", () => {
     expect(progress(s)).toEqual({ current: 1, total: 3 });
     s = answer(s, "new");
     expect(progress(s).current).toBe(2);
+  });
+});
+
+describe("overallRank", () => {
+  it("counts ties like 1, 2, 2, 4 across groups", () => {
+    const all: RankedItem[] = [
+      { id: "a", feeling: "like", rank_position: 1 },
+      { id: "b", feeling: "like", rank_position: 2 },
+      { id: "c", feeling: "like", rank_position: 2 },
+      { id: "d", feeling: "ok", rank_position: 1 },
+      { id: "e", feeling: "dislike", rank_position: 1 },
+    ];
+    expect(all.map((i) => overallRank(i, all))).toEqual([1, 2, 2, 4, 5]);
   });
 });
 

@@ -12,7 +12,9 @@
  * 5. Scores inside the bucket are spread evenly from the top of the range to the bottom.
  *
  * Ties are stored as places sharing the same rank_position.
- * rank_position is "competition style" within the whole subcategory: 1, 2, 2, 4 …
+ * rank_position is counted inside each feeling group (SPEC v2), "competition style": 1, 2, 2, 4 …
+ * For display, overallRank() turns it into the place within the whole subcategory
+ * (all 喜歡 first, then 還可以, then 不太行).
  */
 
 export type Feeling = "like" | "ok" | "dislike";
@@ -134,13 +136,13 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-/** Turn tiers for all three buckets into rank positions + scores for every item. */
+/** Turn tiers for all three buckets into rank positions (per bucket) + scores for every item. */
 function layout(tiersByFeeling: Record<Feeling, Tier[]>): RankUpdate[] {
   const out: RankUpdate[] = [];
-  let itemsAbove = 0;
   for (const feeling of FEELINGS) {
     const tiers = tiersByFeeling[feeling];
     const scores = bucketScores(feeling, tiers.length);
+    let itemsAbove = 0; // restarts for each feeling group
     tiers.forEach((tier, k) => {
       for (const id of tier) {
         out.push({ id, feeling, rank_position: itemsAbove + 1, score: scores[k] });
@@ -149,6 +151,21 @@ function layout(tiersByFeeling: Record<Feeling, Tier[]>): RankUpdate[] {
     });
   }
   return out;
+}
+
+/**
+ * Place within the whole subcategory, for 「排第 N 名」.
+ * = everything in better feeling groups + the item's position in its own group.
+ * `all` = every item in that subcategory (including `item`).
+ */
+export function overallRank(item: RankedItem, all: RankedItem[]): number {
+  const better = FEELINGS.slice(0, FEELINGS.indexOf(item.feeling));
+  return all.filter((o) => better.includes(o.feeling)).length + item.rank_position;
+}
+
+/** Sort best → worst across the whole subcategory. */
+export function compareRank(a: RankedItem, b: RankedItem): number {
+  return FEELINGS.indexOf(a.feeling) - FEELINGS.indexOf(b.feeling) || a.rank_position - b.rank_position;
 }
 
 /**

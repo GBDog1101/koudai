@@ -10,14 +10,25 @@ import { loadFriendGraph, loadProfiles, timeAgo, type Profile } from "@/lib/frie
 import { loadSavedPlaceIds, setSaved } from "@/lib/saves";
 import { createClient } from "@/lib/supabase/client";
 
+/** One friend's visit, with the ranking it belongs to. */
 interface FeedItem {
-  id: string;
+  id: string; // visit id
+  rankingId: string;
   user_id: string;
   subcategory_id: number;
   note: string | null;
   score: number;
   created_at: string;
   place: { id: string; name: string; area: string | null; lat: number | null };
+}
+
+interface VisitRow {
+  id: string;
+  user_id: string;
+  public_note: string | null;
+  created_at: string;
+  ranking: { id: string; subcategory_id: number; score: number | string };
+  place: FeedItem["place"];
 }
 
 // 動態 (Feed): friends' recently logged places that they chose to share.
@@ -38,16 +49,26 @@ export default function FeedPage() {
         loadCategories(supabase),
         loadFriendGraph(supabase, me),
         loadSavedPlaceIds(supabase),
-        // The database only returns logs from mutual friends that are marked 朋友可見.
+        // The database only returns visits from mutual friends whose ranking is marked 朋友可見.
         supabase
-          .from("logs")
-          .select("id, user_id, subcategory_id, note, score, created_at, place:places(id, name, area, lat)")
+          .from("visits")
+          .select(
+            "id, user_id, public_note, created_at, ranking:rankings!inner(id, subcategory_id, score), place:places(id, name, area, lat)",
+          )
           .neq("user_id", me)
-          .eq("visibility", "friends")
           .order("created_at", { ascending: false })
           .limit(50),
       ]);
-      const rows = (data ?? []).map((r) => ({ ...(r as unknown as FeedItem), score: Number(r.score) }));
+      const rows: FeedItem[] = ((data ?? []) as unknown as VisitRow[]).map((v) => ({
+        id: v.id,
+        rankingId: v.ranking.id,
+        user_id: v.user_id,
+        subcategory_id: v.ranking.subcategory_id,
+        note: v.public_note,
+        score: Number(v.ranking.score),
+        created_at: v.created_at,
+        place: v.place,
+      }));
       setLookup(buildLookup(cats));
       setFriendCount(graph.friends.length);
       setSavedIds(savedIds);
@@ -154,7 +175,7 @@ export default function FeedPage() {
                     </button>
                     {item.place.lat !== null && (
                       <Link
-                        href={`/map?log=${item.id}`}
+                        href={`/map?log=${item.rankingId}`}
                         className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-hairline bg-surface text-sm font-bold"
                       >
                         在地圖上看

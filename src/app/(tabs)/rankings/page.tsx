@@ -6,7 +6,14 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { SavedList, useSavedPlaces } from "@/components/ProfileExtras";
 import ShareListSheet from "@/components/ShareListSheet";
 import { Card, Chip, ScoreRing } from "@/components/ui";
-import { LOG_COLUMNS, loadCategories, normalizeLog, type Category, type Log } from "@/lib/data";
+import {
+  RANKING_COLUMNS,
+  loadCategories,
+  normalizeRanking,
+  type Category,
+  type Ranking,
+} from "@/lib/data";
+import { compareRank, overallRank } from "@/lib/ranking";
 import { createClient } from "@/lib/supabase/client";
 
 export default function RankingsPage() {
@@ -21,7 +28,7 @@ function Rankings() {
   const router = useRouter();
   const params = useSearchParams();
   const [categories, setCategories] = useState<Category[]>([]);
-  const [logs, setLogs] = useState<Log[]>([]);
+  const [logs, setLogs] = useState<Ranking[]>([]);
   const [loading, setLoading] = useState(true);
   const [sharing, setSharing] = useState(false);
   const saved = useSavedPlaces();
@@ -33,10 +40,10 @@ function Rankings() {
       const { data: auth } = await supabase.auth.getUser();
       const [cats, { data }] = await Promise.all([
         loadCategories(supabase),
-        supabase.from("logs").select(LOG_COLUMNS).eq("user_id", auth.user?.id ?? ""),
+        supabase.from("rankings").select(RANKING_COLUMNS).eq("user_id", auth.user?.id ?? ""),
       ]);
       setCategories(cats);
-      setLogs((data ?? []).map(normalizeLog));
+      setLogs((data ?? []).map(normalizeRanking));
       setLoading(false);
     })().catch(() => setLoading(false));
   }, []);
@@ -58,10 +65,8 @@ function Rankings() {
   const rows = useMemo(() => {
     const inCat = logs.filter((l) => subToCat.get(l.subcategory_id) === catId);
     if (subId) {
-      return inCat
-        .filter((l) => l.subcategory_id === subId)
-        .sort((a, b) => a.rank_position - b.rank_position)
-        .map((l) => ({ log: l, rank: l.rank_position }));
+      const inSub = inCat.filter((l) => l.subcategory_id === subId);
+      return inSub.sort(compareRank).map((l) => ({ log: l, rank: overallRank(l, inSub) }));
     }
     const sorted = inCat.sort((a, b) => b.score - a.score);
     return sorted.map((l) => ({ log: l, rank: 1 + sorted.filter((o) => o.score > l.score).length }));

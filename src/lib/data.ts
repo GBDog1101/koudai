@@ -30,7 +30,8 @@ export interface Place {
   source_id: string | null;
 }
 
-export interface Log {
+/** One row per user + place (SPEC v2 `rankings`). `note` = the latest visit's public note. */
+export interface Ranking {
   id: string;
   place_id: string;
   subcategory_id: number;
@@ -40,6 +41,21 @@ export interface Log {
   score: number;
   visibility: "private" | "friends";
   place: Pick<Place, "name" | "area">;
+}
+
+interface VisitNote {
+  public_note: string | null;
+  visited_on: string;
+  created_at: string;
+}
+
+/** Newest visit's public note, if any. */
+export function latestNote(visits: VisitNote[] | null | undefined): string | null {
+  const withNote = (visits ?? []).filter((v) => v.public_note);
+  withNote.sort(
+    (a, b) => b.visited_on.localeCompare(a.visited_on) || b.created_at.localeCompare(a.created_at),
+  );
+  return withNote[0]?.public_note ?? null;
 }
 
 export const FEELING_LABELS: Record<Feeling, string> = {
@@ -60,13 +76,14 @@ export async function loadCategories(supabase: SupabaseClient): Promise<Category
   }));
 }
 
-/** Postgres returns numeric columns as strings; turn score into a number. */
-export function normalizeLog(row: Record<string, unknown>): Log {
-  return { ...(row as unknown as Log), score: Number(row.score) };
+/** Postgres returns numeric columns as strings; turn score into a number, pick the latest note. */
+export function normalizeRanking(row: Record<string, unknown>): Ranking {
+  const { visits, ...rest } = row as { visits?: VisitNote[] };
+  return { ...(rest as unknown as Ranking), score: Number(row.score), note: latestNote(visits) };
 }
 
-export const LOG_COLUMNS =
-  "id, place_id, subcategory_id, feeling, note, rank_position, score, visibility, place:places(name, area)";
+export const RANKING_COLUMNS =
+  "id, place_id, subcategory_id, feeling, rank_position, score, visibility, place:places(name, area), visits(public_note, visited_on, created_at)";
 
 /** Random id that also works on http:// (crypto.randomUUID needs https). */
 export function newId(): string {

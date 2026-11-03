@@ -13,7 +13,7 @@ export function SharingCard({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
 
   async function count() {
-    const { data } = await createClient().from("logs").select("visibility").eq("user_id", userId);
+    const { data } = await createClient().from("rankings").select("visibility").eq("user_id", userId);
     setTotal(data?.length ?? 0);
     setShared((data ?? []).filter((l) => l.visibility === "friends").length);
   }
@@ -28,7 +28,7 @@ export function SharingCard({ userId }: { userId: string }) {
       visibility === "friends" ? "讓互相追蹤的朋友看到你所有的地方?" : "把你所有的地方都改回只有自己看得到?";
     if (!confirm(msg)) return;
     setBusy(true);
-    await createClient().from("logs").update({ visibility }).eq("user_id", userId);
+    await createClient().from("rankings").update({ visibility }).eq("user_id", userId);
     await count();
     setBusy(false);
   }
@@ -65,7 +65,7 @@ export function useSavedPlaces() {
 
   useEffect(() => {
     createClient()
-      .from("saves")
+      .from("want_to_go")
       .select("place_id, place:places(name, area)")
       .order("created_at", { ascending: false })
       .then(({ data }) => setItems((data ?? []) as unknown as SavedPlace[]));

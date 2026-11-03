@@ -7,17 +7,18 @@ import PlaceSearch from "@/components/PlaceSearch";
 import { Button, Card, Chip, ScoreRing } from "@/components/ui";
 import {
   FEELING_LABELS,
-  LOG_COLUMNS,
+  RANKING_COLUMNS,
   loadCategories,
   newId,
-  normalizeLog,
+  normalizeRanking,
   type Category,
-  type Log,
+  type Ranking,
 } from "@/lib/data";
 import { ensurePlace, type PlaceCandidate } from "@/lib/places";
 import {
   FEELINGS,
   answer,
+  overallRank,
   currentComparison,
   placeNewItem,
   progress,
@@ -52,7 +53,7 @@ function LogFlow() {
 
   // Form
   const [place, setPlace] = useState<PlaceCandidate | null>(null);
-  const [existingLog, setExistingLog] = useState<Log | null>(null);
+  const [existingLog, setExistingLog] = useState<Ranking | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [subId, setSubId] = useState<number | null>(null);
   const [feeling, setFeeling] = useState<Feeling | null>(null);
@@ -61,11 +62,12 @@ function LogFlow() {
 
   // Compare
   const [placeId, setPlaceId] = useState("");
-  const [others, setOthers] = useState<Log[]>([]);
+  const [others, setOthers] = useState<Ranking[]>([]);
   const [session, setSession] = useState<Session | null>(null);
 
   // Done
   const [result, setResult] = useState<RankUpdate | null>(null);
+  const [resultRank, setResultRank] = useState(0);
 
   useEffect(() => {
     createClient()
@@ -105,19 +107,19 @@ function LogFlow() {
     if (!p.id) return;
     // Already logged this place? Pre-fill so the user re-ranks it.
     const { data } = await createClient()
-      .from("logs")
-      .select(LOG_COLUMNS)
+      .from("rankings")
+      .select(RANKING_COLUMNS)
       .eq("user_id", userId)
       .eq("place_id", p.id)
       .maybeSingle();
     if (data) {
-      const log = normalizeLog(data);
+      const log = normalizeRanking(data);
       setExistingLog(log);
       const cat = categories.find((c) => c.subcategories.some((s) => s.id === log.subcategory_id));
       setCategoryId(cat?.id ?? null);
       setSubId(log.subcategory_id);
       setFeeling(log.feeling);
-      setNote(log.note ?? "");
+      setNote(""); // the note belongs to this new visit
       setVisibility(log.visibility);
     }
   }
@@ -142,13 +144,13 @@ function LogFlow() {
       const id = await ensurePlace(supabase, place);
       setPlaceId(id);
       const { data, error } = await supabase
-        .from("logs")
-        .select(LOG_COLUMNS)
+        .from("rankings")
+        .select(RANKING_COLUMNS)
         .eq("user_id", userId)
         .eq("subcategory_id", subId);
       if (error) throw error;
       // Leave out this place's own old log (when re-ranking).
-      const list = (data ?? []).map(normalizeLog).filter((l) => l.place_id !== id);
+      const list = (data ?? []).map(normalizeRanking).filter((l) => l.place_id !== id);
       setOthers(list);
       const s = startSession(list, feeling);
       if (s.placement) await save(s, id, list);
@@ -179,42 +181,46 @@ function LogFlow() {
     }
   }
 
-  async function save(s: Session, pid: string, list: Log[]) {
+  async function save(s: Session, pid: string, list: Ranking[]) {
     const supabase = createClient();
     const logId = existingLog?.id ?? newId();
-    let ranks = placeNewItem(list, logId, s.feeling, s.placement!);
+    const subRanks = placeNewItem(list, logId, s.feeling, s.placement!);
+    let ranks = subRanks;
 
     // Moved to a different subcategory? Close the gap in the old one.
     if (existingLog && existingLog.subcategory_id !== subId) {
       const { data } = await supabase
-        .from("logs")
-        .select(LOG_COLUMNS)
+        .from("rankings")
+        .select(RANKING_COLUMNS)
         .eq("user_id", userId)
         .eq("subcategory_id", existingLog.subcategory_id);
-      const oldList = (data ?? []).map(normalizeLog).filter((l) => l.id !== logId);
+      const oldList = (data ?? []).map(normalizeRanking).filter((l) => l.id !== logId);
       ranks = ranks.concat(recompute(oldList));
     }
 
-    const { error } = await supabase.rpc("save_log", {
-      p_log: {
+    // Saves the ranking, every changed position/score, and this visit — all in one step.
+    const { error } = await supabase.rpc("save_ranking", {
+      p_ranking: {
         id: logId,
         place_id: pid,
         subcategory_id: subId,
         feeling: s.feeling,
-        note: note.trim(),
         visibility,
       },
       p_ranks: ranks.map(({ id, rank_position, score }) => ({ id, rank_position, score })),
+      p_visit: { public_note: note.trim() },
     });
     if (error) throw error;
     // Been there now, so it no longer belongs on the 想去 list.
-    await supabase.from("saves").delete().eq("place_id", pid);
+    await supabase.from("want_to_go").delete().eq("place_id", pid);
     try {
       localStorage.setItem(VISIBILITY_KEY, visibility);
     } catch {
       // ignore
     }
-    setResult(ranks.find((r) => r.id === logId)!);
+    const mine = subRanks.find((r) => r.id === logId)!;
+    setResult(mine);
+    setResultRank(overallRank(mine, subRanks));
     setStep("done");
   }
 
@@ -281,7 +287,7 @@ function LogFlow() {
         <ScoreRing score={result.score} color={category.color_ring} size={120} />
         <h1 className="mt-6 font-serif text-2xl font-bold">{place.name} 已收進口袋</h1>
         <p className="mt-2 text-muted">
-          在你的「{sub.name}」裡排第 {result.rank_position} 名
+          在你的「{sub.name}」裡排第 {resultRank} 名
         </p>
         <div className="mt-8 flex w-full flex-col gap-3">
           <Link
