@@ -1,32 +1,38 @@
-# 口袋 (Koudai) — Build Spec
+# 口袋 (Koudai) — Build Spec v2
 
-A social place-ranking app for Taiwan. Users log places they visit, rank them by comparing them with similar places they have already ranked, see their rankings on a styled map, and follow friends' rankings. Pitch: 「不看陌生人的星星,看朋友的排名」 (skip strangers' stars, see your friends' rankings).
+A social place-ranking app for Taiwan. Users find places on the map, log and rank them by comparing them with similar places they've already ranked, add optional details (photos, who they went with, labels, dishes), and see friends' rankings. Pitch: 「不看陌生人的星星,看朋友的排名」 (skip strangers' stars, see your friends' rankings).
 
-The owner is a beginner programmer. **Build one phase at a time**, explain each step in plain language, and tell the owner exactly what to do whenever an account, key or manual step is needed.
+The owner is a beginner programmer. **Build one phase at a time**, explain each step in plain language, and tell the owner exactly what to do whenever an account, key or manual step is needed. The approved interactive prototype (口袋 design canvas) is the visual reference.
+
+**What changed from v1:** Apple MapKit JS replaces MapTiler; logging happens from the map (no separate logging tab); 4-tab navigation; visits, companions, labels, dishes, photos and category attributes; want-to-go list; custom lists; stamp book; map themes; share to LINE.
 
 ---
 
 ## 1. Tech stack
 
 - **Next.js** (App Router) + **TypeScript** + **Tailwind CSS**
-- **Supabase**: Postgres database, Auth (Google login + email magic link), Row Level Security
-- **MapLibre GL JS** for the map, with **MapTiler** vector tiles and a custom style matching section 2
-- **Place search / geocoding**: MapTiler Geocoding API to start (check its usage terms, including whether results may be stored). Store our own copy of name + coordinates only where the terms allow.
+- **Supabase**: Postgres, Auth (Google + email magic link), Storage (photos), Row Level Security
+- **Apple MapKit JS** for the map, place search and place details
+  - Requires the Apple Developer Program (US$99/year). The owner must enroll, then create a Maps ID and a MapKit JS private key; walk them through it.
+  - Free usage (as published): 250,000 map views and 25,000 service calls per day per membership. Track usage in the MapKit JS Dashboard. Cache searches on the client where allowed.
+  - Generate MapKit JS tokens (JWT) on the server in a Next.js route; never ship the private key to the browser.
+  - Before storing any Apple place data (names, addresses, coordinates, place IDs), read the Apple Developer Program License Agreement, Schedule 6 (Apple Maps Services), with the owner and store only what it permits. Prefer storing Apple's place identifier plus the user's own data. If storing coordinates is not permitted, design the places table accordingly.
 - **Hosting**: Vercel
-- Later: make it an installable PWA (Phase 4)
+- Phase 5: installable PWA
 
 Rules:
 - Secrets go in `.env.local` only. Never commit keys. Add `.env.local` to `.gitignore`.
 - Ask the owner before adding any paid service or anything that could incur charges.
-- Mobile-first: design for 390px wide phones; desktop just centers the phone-width layout.
+- Mobile-first: design for 390px wide phones; desktop centers the phone-width layout.
 
 ---
 
 ## 2. Design system (from the approved prototype)
 
-**Feel:** calm, editorial, curated; bright illustrated map but grown-up. No thick outlines, no cartoon shadows, no emoji.
+**Feel:** calm, editorial, curated; bright map but grown-up. No thick outlines, no cartoon shadows, no emoji in the UI.
 
 **Colors**
+
 | Token | Hex | Use |
 |---|---|---|
 | bg | `#F5F6F2` | app background |
@@ -35,133 +41,200 @@ Rules:
 | muted | `#5C6270` | secondary text |
 | muted-2 | `#6B7080` | inactive nav |
 | hairline | `#DCDED6` | borders, unselected chips |
-| divider | `#ECEDE8` | separators |
-| accent | `#D9643F` | active nav dot, highlights, filter badge |
+| divider | `#ECEDE8` / `#F0F1EC` | separators |
+| accent | `#D9643F` | active nav dot, highlights, badges |
 | location | `#2B4C7E` | user location dot |
 
-**Category colors** (ring = borders/fills, text = colored text on white)
-| Category | ring | text |
-|---|---|---|
-| 美食 | `#D9643F` | `#AF4A22` |
-| 咖啡廳 | `#A84B6C` | `#8E3757` |
-| 商店 | `#5D5FB0` | `#4A4C9C` |
-| 景點 | `#3C8A63` | `#2E6E4E` |
+**Category colors**
 
-**Map colors**: ground `#E8EFE3`, water `#CFE3EC`, parks `#D5E6CB`, major roads `#FFFFFF`, minor roads `#F6F8F3`, small labels muted green/blue. Hide clutter (chain-store POIs, most transit icons).
+| Category | ring | text | tint (photo placeholders) |
+|---|---|---|---|
+| 美食 | `#D9643F` | `#AF4A22` | `#F6E3DA` |
+| 咖啡廳 | `#A84B6C` | `#8E3757` | `#F2E0E7` |
+| 商店 | `#5D5FB0` | `#4A4C9C` | `#E4E4F4` |
+| 景點 | `#3C8A63` | `#2E6E4E` | `#DEEEE5` |
+
+**Map**: MapKit JS "muted standard" style, light color scheme, with a point-of-interest filter that hides chain stores, transit clutter and categories irrelevant to the app where possible. The app's personality comes from its own overlays: score badges, neighborhood clusters, labels and sheets. (MapKit JS can't fully recolor the base map; don't try to imitate the prototype's illustrated ground exactly.)
 
 **Typography**
 - Headings, place names, scores: **Noto Serif TC** 700
 - Body and UI: **Noto Sans TC** 400/500/700
-- Section labels: 12px, bold, letter-spacing 2px, muted color
+- Section labels: 12px, bold, letter-spacing 2px, muted
 
 **Shape and depth**
 - Cards: radius 22px, shadow `0 6px 20px rgba(30,36,51,0.07)`, no border
+- Bottom sheets: radius 26px top corners, grab handle, shadow `0 -10px 30px rgba(30,36,51,0.14)`
 - Buttons/chips: fully rounded; primary = ink fill + white text; secondary = white + hairline border
-- Floating map controls: white, radius 16px, soft shadow
 - Touch targets ≥ 44px; text contrast ≥ 4.5:1
 
 **Map markers**
-- Place: 42px white circle, 2.5px ring in category color, thin line icon in category text color (bowl / cup / bag / mountain), small ink pill below with the score in serif. Selected: filled with category color, white icon, scaled 1.15.
-- Cluster (zoomed out): circle in neighborhood color, 3px white border, white serif count, soft shadow, with a white label pill of the area name below.
+- Logged place: 42px white circle, 2.5px ring in category color, thin line icon (bowl / cup / bag / mountain) in category text color, small ink pill below with the score in serif. Selected: filled with category color, white icon, scale 1.15.
+- Not-yet-logged place: 16px white dot with grey (`#8A8F99`) ring and a small name label; selected = ink-filled 20px dot.
+- Cluster (zoomed out): neighborhood-colored circle with white border and white serif count, plus a white name pill below. Count = logged places in that area.
+
+**Map themes** (user-selectable in 我的): at least 森林 (default), 海霧, 杏桃. With MapKit JS, a theme changes the app's overlay colors, cluster colors and sheet tints rather than the base map. Themes can later be unlockable or premium.
 
 ---
 
-## 3. Categories
+## 3. Categories and attributes
 
-Fixed list to start (store in a table so it can grow):
+Stored in tables so they can grow.
 
 - **美食**: 拉麵, 韓式, 火鍋, 小吃, 甜點, 其他
 - **咖啡廳**: 手沖, 甜點咖啡, 讀書友善, 其他
 - **商店**: 書店, 選物, 古著, 其他
 - **景點**: 自然, 老街, 展覽, 其他
 
-Rankings are always **within one subcategory** (ramen vs ramen). Category views show all subcategories mixed, sorted by score.
+**Labels** (any category): 約會, 聚餐, 一個人, 慶生, 適合讀書, 寵物友善, 要排隊, 送禮
+
+**Category attributes** (yes/no facts users can tag; aggregated per place and usable as map filters):
+- 美食: 排隊 30 分以上, 只收現金, 可行動支付, 份量大
+- 咖啡廳: 有插座, Wi-Fi, 不限時, 很安靜
+- 商店: 可刷卡, 可客製, 有展覽
+- 景點: 適合傍晚, 需預約, 免門票
+
+**Price per person (人均)**: NT$200 內 / 200–500 / 500–1000 / 1000 以上
+
+A place shows an attribute once enough users tag it (start with ≥ 2 users, or ≥ 1 if only one person has logged it).
+
+Rankings are always within one subcategory (ramen vs ramen).
 
 ---
 
 ## 4. Data model (Supabase / Postgres)
 
-- `profiles`: id (= auth user id), display_name, avatar_url, handle (unique), created_at
-- `categories`: id, name, color_ring, color_text, sort_order
+- `profiles`: id (= auth user id), display_name, handle (unique), avatar_url, home_city, dietary_restrictions (text[]), disliked_foods (text[]), theme, privacy_default (`private` | `friends`), yearly_goal (int), created_at
+- `categories`: id, name, color_ring, color_text, color_tint, sort_order
 - `subcategories`: id, category_id, name, sort_order
-- `places`: id, name, lat, lng, address, area (neighborhood label, e.g. 公館), city, source (e.g. "maptiler"), source_id, created_at
-- `logs`: id, user_id, place_id, subcategory_id, feeling (`like` | `ok` | `dislike`), note (≤ 140 chars), rank_position (integer, within user + subcategory), score (numeric 0–10, 1 decimal), visibility (`private` | `friends`, default `private`), created_at, updated_at. Unique (user_id, place_id).
-- `follows`: follower_id, following_id, created_at. Primary key (follower_id, following_id).
+- `labels`: id, name, sort_order
+- `attributes`: id, category_id, name, sort_order
+- `places`: id, apple_place_id, name, area (neighborhood), city, lat, lng, created_at — subject to Apple's storage rules; see §1
+- `rankings`: one row per user + place. id, user_id, place_id, subcategory_id, feeling (`like` | `ok` | `dislike`), rank_position (int, within user + subcategory + bucket), score (numeric, 1 decimal), visibility (`private` | `friends`), created_at, updated_at. Unique (user_id, place_id).
+- `visits`: one row per visit. id, user_id, place_id, ranking_id, visited_on (date), price_band, public_note (≤ 140 chars), private_note (only the owner can ever read it), created_at
+- `visit_companions`: visit_id, companion_user_id (friends tagged; they get a notification and may confirm)
+- `visit_labels`: visit_id, label_id
+- `visit_attributes`: visit_id, attribute_id
+- `visit_dishes`: visit_id, dish_name (text)
+- `visit_photos`: id, visit_id, storage_path, sort_order (Supabase Storage bucket; resize to max 1600px; strip location metadata from photos before upload)
+- `want_to_go`: user_id, place_id, created_at. Primary key (user_id, place_id).
+- `lists`: id, owner_id, title, visibility, created_at; `list_items`: list_id, place_id, sort_order; `list_editors`: list_id, user_id (co-editing)
+- `follows`: follower_id, following_id, created_at
+- `reactions`: user_id, visit_id, created_at; `comments`: id, user_id, visit_id, body, created_at
+- `questions` ("問朋友:今天吃什麼?"): id, user_id, body, created_at; `question_answers`: id, question_id, user_id, place_id, note
+- `stamps`: user_id, area, collected_at (derived: collected when the user has ≥ 5 ranked places in that area)
 
 **Row Level Security**
-- Users can read/write their own logs.
-- Users can read another user's logs only if visibility = `friends` AND they follow each other (mutual), to start.
-- `places`, `categories`, `subcategories`: readable by any signed-in user.
+- Users read/write their own rows.
+- Another user's rankings, visits and photos are readable only if visibility = `friends` and the two follow each other (mutual).
+- `private_note` is never readable by anyone but its owner. Put it in a separate table or use column-level protection if needed.
+- Reference tables (categories, labels, attributes, places) are readable by any signed-in user.
 
 ---
 
 ## 5. Ranking algorithm
 
-Goal: place a new log correctly in the user's list for that subcategory with as few questions as possible.
+Unchanged from v1, applied to `rankings`:
 
-1. The user picks a feeling: 喜歡 / 還可以 / 不太行. This chooses a **bucket**: like = 6.7–10.0, ok = 3.4–6.6, dislike = 0.0–3.3.
-2. Take the user's existing logs **in the same subcategory and same bucket**, ordered best → worst.
-3. **Binary insertion**: compare the new place with the middle item ("你比較喜歡哪一個?"). Narrow to the upper or lower half based on the answer; repeat until the position is found. That takes about log₂(n) questions (≈ 6 questions even for 50 places).
-4. "很難比,跳過" = treat as equal: insert directly next to that item and stop.
-5. After insertion, **recompute scores** for every item in that bucket: spread evenly from the bucket's top to bottom by position (one item → top of bucket; ties allowed to share).
-6. Show the result: score + "在你的「拉麵」裡排第 N 名".
+1. Feeling picks a bucket: like = 6.7–10.0, ok = 3.4–6.6, dislike = 0.0–3.3.
+2. Take the user's rankings in the same subcategory and bucket, ordered best → worst.
+3. Binary insertion: compare with the middle item ("你比較喜歡哪一個?"), narrow to the upper or lower half, repeat (about log₂(n) questions).
+4. 「很難比,差不多」 = equal: insert next to that item and stop.
+5. Recompute scores for every item in that bucket, spread evenly from the bucket's top to bottom by position.
+6. Show the result: score + 「在你的『拉麵』裡排第 N 名」.
 
-If the bucket is empty, insert with no questions.
+Empty bucket → insert with no questions. Logging a place again (又去了一次) adds a visit; it does not re-rank unless the user chooses 「重新排名」.
 
-Write this as a pure, unit-tested function (e.g. `lib/ranking.ts`) separate from the UI.
+Write as a pure, unit-tested function (`lib/ranking.ts`), separate from the UI.
 
 ---
 
-## 6. Screens
+## 6. Navigation and screens
 
-Bottom nav (white, hairline top border): 動態 · 地圖 · 記錄 · 排名. Active = ink text with a small accent dot below; inactive = muted-2.
+**Bottom nav (4 tabs):** 動態 · 地圖 · 口袋 · 我的. Active = ink with an accent dot below; inactive = muted-2. The app opens on 地圖. There is no separate logging tab: logging always starts from a place.
 
-**動態 (Feed)**: serif "口袋" title + tagline; cards of friends' recent logs: avatar initial, friend name + time, category line in category text color ("中山 · 美食 › 拉麵"), place name (serif), score ring in category color, note in 「」 quotes, buttons 存到口袋 / 在地圖上看.
+### 地圖 (Map) — the home of logging
+- Full-screen MapKit JS map.
+- Top: floating search bar ("搜尋地點、標籤") with an ink filter button (count badge in accent), and a horizontal row of category chips (全部 / 美食 / 咖啡廳 / 商店 / 景點, each with a color dot).
+- Right: zoom +/−, locate-me.
+- Zoomed out: neighborhood clusters of logged places; tap to zoom in.
+- Zoomed in: logged places as score badges, plus nearby not-yet-logged places as small dots with names (from MapKit point-of-interest data).
+- Floating 「＋ 記錄這裡」 button (bottom right): opens the 你在這裡嗎? sheet: nearest not-yet-logged places by distance, a search field, and the hint 「找不到?在地圖上長按,就能新增一個地點」.
+- Long-press the map → create a custom place at that point (name + category), then log it.
+- **Place card** (bottom sheet, opened by tapping any place):
+  - Category line, serif name, open/closed status and hours
+  - Info chips: 人均, top attributes, labels
+  - Buttons: 導航 (Apple Maps / Google Maps / copy address), 電話, 訂位 (if a booking link exists)
+  - Not logged yet: friends' average score + one friend quote; primary 「我去過,記錄」, secondary 「想去」 (bookmark toggle)
+  - Logged: my score + rank text, friends' average, my note; buttons 「又去了一次」 and 「看{細項}排名」
+  - Further down (scroll): my visits timeline, friends' notes, photos, popular dishes (counted from everyone's 最愛餐點)
+- **Filter sheet**: 條件 (營業中, 有插座, 不限時, 寵物友善, 人均 500 內, 朋友去過), 我的分數 (不限 / 8.0 以上 / 8.5 以上), 顯示 (還沒記錄的地方 on/off); 清除 / 顯示 N 個地方.
 
-**地圖 (Map)**: full-screen styled map.
-- Top: floating search bar ("搜尋你的口袋名單") with an ink filter button; filter count badge in accent.
-- Active filters show as a dark pill under the search bar with 清除.
-- Right side: zoom +/−, locate-me.
-- Zoomed out: clusters by neighborhood (MapLibre GeoJSON source with `cluster: true`), tap to zoom in.
-- Zoomed in: place markers as in section 2; tapping one opens a bottom card: category line, serif name, "你的拉麵第 1 名", score ring, note, buttons 導航 (opens Google/Apple Maps directions) and 看拉麵排名.
-- User location via the browser Geolocation API (ask permission; works on https only). Never store or share live location.
-- Filter drawer (slides in from the right): 類別 chips (with color dots) → 細項 chips for the chosen category → 我的分數 (不限 / 8.0 以上 / 8.5 以上) → 清除 / 顯示 N 個地方.
+### Logging flow (sheets over the map; the map stays visible behind)
+- **記錄 sheet**: place name + area; 類別 chips (pre-filled from the place); 細項 chips (+其他); 整體感覺 (喜歡 / 還可以 / 不太行); button 「下一步:比較排名」 (or 「完成記錄」 if no comparison is needed). Note under the button: details can be added after ranking.
+- **Compare sheet**: 「拉麵 · 2 / 3」, question 你比較喜歡哪一個?, the new place (ink border) vs an existing place (with score), 「很難比,差不多」.
+- **Done + 補充細節 sheet**: score in a ring, 「{名稱} 已收進口袋」, rank sentence, then an optional details card:
+  - 照片 (up to 10), 和誰去 (friend chips), 造訪日期 (今天 / 昨天 / 選擇日期), 標籤, category attributes, 人均消費, 最愛餐點, 筆記(朋友看得到), 私人筆記(只有你看得到)
+  - Buttons: 稍後再補 / 完成
+- On completion: return to the map with the place card open, the new score badge on the map, and a toast showing stamp progress (「公館 集章 4 / 5」 or 「收集到『公館』章!」).
 
-**記錄 (Log)**: place search → selected place card; 類別 chips; 細項 chips (+其他); 整體感覺 (喜歡 / 還可以 / 不太行); optional one-line note; button 下一步:比較排名.
+Logging can also start from: the 動態 feed (「我也去過」 on a friend's post), a 想去 item, or search results. All of these open the map with the place selected and the 記錄 sheet open.
 
-**比較 (Compare)**: label "拉麵 · 2 / 3"; serif question 你比較喜歡哪一個?; two cards (new place with ink border vs existing place with its score); divider with 還是; link 很難比,跳過.
+### 動態 (Feed)
+- Serif 口袋 title + notifications; search field (places, friends, labels)
+- Chips: 朋友推薦 · 附近 · 本週熱門
+- 「問朋友:今天吃什麼?」 composer → question post; friends answer with places
+- Visit cards: friend + companions (「和 小安、Yuki」) + time; category line; serif place name; score ring; photos; labels; note in 「」; 最愛 dishes; reactions and comment count; buttons 想去/已存 and 我也去過 / 我的紀錄
+- 「分享到 LINE」 on cards and lists (LINE share URL scheme; no in-app chat)
 
-**完成 (Done)**: serif score in a ring, "小島書店 已收進口袋", rank sentence, buttons 在地圖上看 / 看我的排名.
+### 口袋 (My lists)
+Segmented tabs with counts: **去過** (all ranked places, newest first, with date and score) · **想去** · **排名** (category tabs → subcategory chips → ranked list) · **清單** (custom lists such as 「台南兩天一夜」, shareable, optional co-editing; 「+ 建立新清單」).
 
-**排名 (Rankings)**: title 我的排名 + 分享清單; segmented category tabs with counts and color dots; subcategory chips (全部 + subs); ranked list card: rank number (first place in category text color), serif name, area · sub, score ring.
+### 我的 (Profile)
+- Avatar, name, handle, followers/following
+- Stats: 去過 · 想去 · 連續探索 (weekly streak)
+- Yearly goal with progress bar (default 50; editable)
+- 集章冊 (stamp book): one stamp per neighborhood (collected at 5 ranked places), later cities (台南, 台中, 東京…) shown locked; collected stamps are filled in the area color and slightly rotated like a real stamp
+- 口味分析: top subcategories by count with bars
+- 地圖主題 picker
+- Settings: 家鄉城市, 飲食限制, 不吃的食物, 匯入 Google 地圖清單, 隱私設定, sign out
 
 ---
 
 ## 7. Phases (build in order; stop after each for the owner to test)
 
-**Phase 1 — Foundations + log & rank**
-- Project setup, Tailwind design tokens, fonts, bottom nav
-- Supabase project, tables, RLS, seed categories
-- Login (Google + email magic link) and a simple profile
-- 記錄 → 比較 → 完成 flow with the ranking algorithm (+ unit tests)
-- 排名 screen with category tabs and subcategory chips
-- Done when: the owner can log 10 places, get sensible scores, and see them ranked correctly.
+**Phase 1 — Foundations + map**
+- Project setup, Tailwind tokens, fonts, 4-tab nav
+- Supabase project, tables, RLS, seed categories/labels/attributes
+- Login + simple profile
+- Apple Developer setup with the owner, server-side MapKit JS token route, map with locate-me
+- Place search and not-yet-logged place dots; place card (read-only)
+- Done when: the owner can open the map, find a real place near NTU, and open its place card.
 
-**Phase 2 — Map**
-- MapTiler key, custom style matching section 2
-- Markers, clustering, bottom card, locate-me, filter drawer
-- Done when: all logged places appear correctly and filters work.
+**Phase 2 — Log and rank from the map**
+- 記錄 → compare → done sheets, ranking algorithm + unit tests
+- Score badges, clustering, 「＋ 記錄這裡」 nearby sheet, long-press custom places
+- 想去 toggle; 口袋 tab (去過 / 想去 / 排名)
+- Done when: the owner can log 10 places entirely from the map and see correct rankings.
 
-**Phase 3 — Friends**
-- Follow by handle or invite link; mutual-follow visibility
-- 動態 feed; share a list by link (read-only page)
-- Done when: two test accounts can follow each other and see each other's shared logs.
+**Phase 3 — Details**
+- 補充細節: photos (Supabase Storage), companions, date, labels, attributes, price, dishes, public + private notes
+- Visits timeline and aggregated attributes/dishes on the place card
+- Map filter sheet using attributes
+- Done when: details save correctly, private notes are invisible to other accounts, and filters work.
 
-**Phase 4 — Polish + test**
-- PWA (installable, app icon), loading/empty/error states, basic analytics of feature use (no personal data)
-- Deploy to Vercel; invite ~20 test users
+**Phase 4 — Friends**
+- Follow by handle or invite link; mutual visibility
+- 動態 feed, reactions, comments, 問朋友 questions
+- Companion tagging notifications; share to LINE; custom 清單 with sharing
+- Done when: two test accounts can follow each other, see each other's visits, and answer a question.
+
+**Phase 5 — Delight + polish**
+- 集章冊, yearly goal, streak, 口味分析, themes, stamp toast
+- PWA (installable, icon), loading/empty/error states, basic feature analytics (no personal data)
+- Deploy to Vercel; invite about 20 test users
 
 ---
 
 ## 8. Out of scope for now
-Business accounts or paid features, comments/chat, recommendation algorithms, photos (maybe later), cities outside Taiwan (design data so they can be added).
+
+In-app chat (use share to LINE), business accounts and paid features, booking/affiliate integrations, recommendation algorithms, cities outside Taiwan (keep the data model ready for them).
