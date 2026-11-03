@@ -14,6 +14,7 @@ import {
   type MapFilters,
 } from "@/components/map/MoreSheets";
 import PlaceCard from "@/components/map/PlaceCard";
+import { dismissSheet } from "@/components/Sheet";
 import { Button, Card, Chip } from "@/components/ui";
 import { loadCategories, type Category } from "@/lib/data";
 import { loadPlaceFacts, loadReference, type PlaceFacts, type Visit } from "@/lib/details";
@@ -184,7 +185,8 @@ export default function MapScreen() {
       if (resolved.id) openCard(resolved, false);
     },
     backgroundTap: () => {
-      if (sheet.kind === "card") closeSheet();
+      // Slide the card away (it calls closeSheet when the animation ends).
+      if (sheet.kind === "card") dismissSheet();
     },
     longPress: (at) => {
       if (!placing) setSheet({ kind: "custom", at });
