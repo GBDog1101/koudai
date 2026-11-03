@@ -6,6 +6,10 @@ The owner is a beginner programmer. **Build one phase at a time**, explain each 
 
 **What changed from v1:** Apple MapKit JS replaces MapTiler; logging happens from the map (no separate logging tab); 4-tab navigation; visits, companions, labels, dishes, photos and category attributes; want-to-go list; custom lists; stamp book; map themes; share to LINE.
 
+> **Owner decisions after v2 (Nov 2026)**
+> - **No Apple MapKit JS.** The map, place search and map points of interest stay on **MapTiler + MapLibre** (free plan; check MapTiler's terms before launch, including storing search results). Everything below that says MapKit means "our map provider". Keep the `lib/map` provider layer so the provider could still change later.
+> - Open/closed status and hours come only from MapTiler search results when available.
+
 ---
 
 ## 1. Tech stack

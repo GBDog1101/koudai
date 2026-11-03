@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LogSheets from "@/components/map/LogSheets";
 import {
   CustomPlaceSheet,
+  EditVisitSheet,
   FilterSheet,
+  NO_FILTERS,
   NearbySheet,
   RevisitSheet,
   type MapFilters,
@@ -14,6 +16,7 @@ import {
 import PlaceCard from "@/components/map/PlaceCard";
 import { Button, Card, Chip } from "@/components/ui";
 import { loadCategories, type Category } from "@/lib/data";
+import { loadPlaceFacts, loadReference, type PlaceFacts, type Visit } from "@/lib/details";
 import {
   createMap,
   searchPlaces,
@@ -42,6 +45,7 @@ type SheetState =
   | { kind: "card"; target: PlaceTarget }
   | { kind: "log"; target: PlaceTarget; rerank: MapLog | null }
   | { kind: "revisit"; ranking: MapLog }
+  | { kind: "editVisit"; visit: Visit; target: PlaceTarget }
   | { kind: "nearby"; near: LatLng }
   | { kind: "custom"; at: LatLng }
   | { kind: "filter" };
@@ -61,12 +65,21 @@ export default function MapScreen() {
   // ── ui ──
   const [sheet, setSheet] = useState<SheetState>({ kind: "none" });
   const [chip, setChip] = useState<string | null>(null);
-  const [filters, setFilters] = useState<MapFilters>({ minScore: null, showPois: true });
+  const [filters, setFilters] = useState<MapFilters>(NO_FILTERS);
+  // For 條件 filters: facts per place (counts from everyone), and places mutual friends have shared.
+  const [facts, setFacts] = useState<Map<string, PlaceFacts>>(new Map());
+  const [friendPlaces, setFriendPlaces] = useState<Set<string>>(new Set());
+  const [conditionIds, setConditionIds] = useState<{ outlet: number[]; noLimit: number[]; pet: number[] }>({
+    outlet: [],
+    noLimit: [],
+    pet: [],
+  });
   const [query, setQuery] = useState("");
   const [remoteResults, setRemoteResults] = useState<PlaceTarget[]>([]);
   const [userLoc, setUserLoc] = useState<LatLng | null>(null);
   const [placing, setPlacing] = useState<MapLog | null>(null);
   const [toast, setToast] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapController | null>(null);
@@ -83,6 +96,7 @@ export default function MapScreen() {
   const reloadMine = useCallback(async () => {
     const list = await loadMapLogs(createClient(), myUserId.current);
     setMine(list);
+    setRefreshKey((k) => k + 1); // place cards reload their visits
     return list;
   }, []);
 
@@ -205,6 +219,45 @@ export default function MapScreen() {
     };
   }, [categories]);
 
+  // ── facts for the 條件 filters (only loaded once someone opens the filter sheet) ──
+  const [wantFacts, setWantFacts] = useState(false);
+  useEffect(() => {
+    if (!wantFacts || mine.length === 0) return;
+    const supabase = createClient();
+    const ids = mine.map((r) => r.place.id);
+    loadPlaceFacts(supabase, ids).then(setFacts);
+    // The database only returns friends' rankings you're allowed to see.
+    supabase
+      .from("rankings")
+      .select("place_id")
+      .in("place_id", ids)
+      .neq("user_id", myUserId.current)
+      .then(({ data }) => setFriendPlaces(new Set((data ?? []).map((r) => r.place_id))));
+    loadReference(supabase).then(({ labels, attributes }) =>
+      setConditionIds({
+        outlet: attributes.filter((a) => a.name === "有插座").map((a) => a.id),
+        noLimit: attributes.filter((a) => a.name === "不限時").map((a) => a.id),
+        pet: labels.filter((l) => l.name === "寵物友善").map((l) => l.id),
+      }),
+    );
+  }, [wantFacts, mine, refreshKey]);
+
+  const meetsConditions = useCallback(
+    (r: MapLog, f: MapFilters) => {
+      const fact = facts.get(r.place.id);
+      return f.conditions.every((c) => {
+        if (c === "friends") return friendPlaces.has(r.place.id);
+        if (!fact) return false;
+        if (c === "outlet") return fact.attribute_ids.some((id) => conditionIds.outlet.includes(id));
+        if (c === "no_limit") return fact.attribute_ids.some((id) => conditionIds.noLimit.includes(id));
+        if (c === "pet") return fact.label_ids.some((id) => conditionIds.pet.includes(id));
+        if (c === "price500") return fact.price_band === "under_200" || fact.price_band === "200_500";
+        return true;
+      });
+    },
+    [facts, friendPlaces, conditionIds],
+  );
+
   // ── what to draw ──
   const matchesChip = useCallback(
     (r: MapLog) => !chip || lookup.categoryOfSub.get(r.subcategory_id)?.name === chip,
@@ -213,9 +266,10 @@ export default function MapScreen() {
   const pinsFor = useCallback(
     (f: MapFilters) =>
       [...mine, ...(friend ? [friend] : [])].filter(
-        (r) => hasLocation(r) && matchesChip(r) && (!f.minScore || r.score >= f.minScore),
+        (r) =>
+          hasLocation(r) && matchesChip(r) && (!f.minScore || r.score >= f.minScore) && meetsConditions(r, f),
       ),
-    [mine, friend, matchesChip],
+    [mine, friend, matchesChip, meetsConditions],
   );
   const visible = useMemo(() => pinsFor(filters), [pinsFor, filters]);
 
@@ -245,11 +299,12 @@ export default function MapScreen() {
 
   useEffect(() => {
     map?.setPoiFilter({
-      visible: filters.showPois && !placing,
+      // 條件 only know about logged places, so not-yet-logged spots hide while they're on.
+      visible: filters.showPois && !placing && filters.conditions.length === 0,
       categoryName: chip,
       hideNames: mine.map((r) => r.place.name),
     });
-  }, [map, filters.showPois, chip, mine, placing]);
+  }, [map, filters.showPois, filters.conditions.length, chip, mine, placing]);
 
   // ── first view: a place from the link, or all your places ──
   useEffect(() => {
@@ -384,7 +439,7 @@ export default function MapScreen() {
     );
   }
 
-  const filterCount = (filters.minScore ? 1 : 0) + (filters.showPois ? 0 : 1);
+  const filterCount = (filters.minScore ? 1 : 0) + (filters.showPois ? 0 : 1) + filters.conditions.length;
   const cardTarget = sheet.kind === "card" ? sheet.target : null;
   const cardMine = cardTarget ? rankingForPlace(cardTarget.id) : null;
   const cardFriend = cardTarget && friend && friend.place.id === cardTarget.id ? friend : null;
@@ -430,7 +485,10 @@ export default function MapScreen() {
               className="min-h-12 min-w-0 flex-1 rounded-2xl bg-surface px-4 shadow-[0_6px_20px_rgba(30,36,51,0.1)] outline-none"
             />
             <button
-              onClick={() => setSheet({ kind: "filter" })}
+              onClick={() => {
+                setWantFacts(true);
+                setSheet({ kind: "filter" });
+              }}
               aria-label={`篩選${filterCount ? `(已選 ${filterCount} 項)` : ""}`}
               className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ink text-white shadow-[0_6px_20px_rgba(30,36,51,0.15)]"
             >
@@ -551,6 +609,9 @@ export default function MapScreen() {
           onRevisit={() => cardMine && setSheet({ kind: "revisit", ranking: cardMine })}
           onRerank={() => cardMine && setSheet({ kind: "log", target: cardTarget, rerank: cardMine })}
           onClose={closeSheet}
+          myUserId={myUserId.current}
+          refreshKey={refreshKey}
+          onEditVisit={(v) => setSheet({ kind: "editVisit", visit: v, target: cardTarget })}
         />
       )}
 
@@ -585,11 +646,25 @@ export default function MapScreen() {
       {sheet.kind === "revisit" && (
         <RevisitSheet
           ranking={sheet.ranking}
+          categoryId={lookup.categoryOfSub.get(sheet.ranking.subcategory_id)?.id ?? null}
           onClose={() => openCard(targetFromRanking(sheet.ranking), false)}
           onDone={async () => {
             showToast("已記下這次造訪");
             await reloadMine();
             openCard(targetFromRanking(sheet.ranking), false);
+          }}
+        />
+      )}
+
+      {sheet.kind === "editVisit" && (
+        <EditVisitSheet
+          visit={sheet.visit}
+          categoryId={
+            lookup.categoryOfSub.get(rankingForPlace(sheet.target.id)?.subcategory_id ?? -1)?.id ?? null
+          }
+          onDone={async () => {
+            await reloadMine();
+            openCard(sheet.target, false);
           }}
         />
       )}

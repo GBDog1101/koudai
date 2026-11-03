@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import Sheet from "@/components/Sheet";
+import { PlaceChips, PlaceDetails, usePlaceSummary } from "@/components/map/PlaceDetails";
 import { Button, ScoreRing } from "@/components/ui";
 import type { Category } from "@/lib/data";
+import type { Visit } from "@/lib/details";
 import { directionsUrl } from "@/lib/map";
 import type { Lookup, MapLog } from "@/lib/mapData";
 import type { PlaceTarget } from "@/lib/placeTarget";
@@ -24,6 +26,9 @@ export default function PlaceCard({
   onRevisit,
   onRerank,
   onClose,
+  myUserId,
+  refreshKey,
+  onEditVisit,
 }: {
   target: PlaceTarget;
   lookup: Lookup;
@@ -39,6 +44,10 @@ export default function PlaceCard({
   onRevisit: () => void;
   onRerank: () => void;
   onClose: () => void;
+  myUserId: string;
+  /** Changes whenever visits were saved, so the card reloads its details. */
+  refreshKey: number;
+  onEditVisit: (v: Visit) => void;
 }) {
   const [showNav, setShowNav] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -48,6 +57,7 @@ export default function PlaceCard({
     : categories.find((c) => c.name === target.categoryName);
   const sub = shown ? lookup.sub.get(shown.subcategory_id) : undefined;
   const hasLocation = target.lat !== null && target.lng !== null;
+  const summary = usePlaceSummary(target.id, refreshKey);
 
   const categoryLine = [target.area, cat ? (sub ? `${cat.name} › ${sub.name}` : cat.name) : null]
     .filter(Boolean)
@@ -90,6 +100,7 @@ export default function PlaceCard({
         {shown && cat && <ScoreRing score={shown.score} color={cat.color_ring} size={56} />}
       </div>
 
+      <PlaceChips summary={summary} />
       {shown?.note && <p className="mt-3 text-sm">「{shown.note}」</p>}
 
       {/* 導航 / 電話 */}
@@ -164,6 +175,17 @@ export default function PlaceCard({
             {isWant ? "已想去" : "想去"}
           </Button>
         </div>
+      )}
+
+      {target.id && (
+        <PlaceDetails
+          placeId={target.id}
+          myUserId={myUserId}
+          summary={summary}
+          refreshKey={refreshKey}
+          tint={cat?.color_tint ?? "#F0F1EC"}
+          onEditVisit={onEditVisit}
+        />
       )}
     </Sheet>
   );

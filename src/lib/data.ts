@@ -7,6 +7,8 @@ export interface Category {
   name: string;
   color_ring: string;
   color_text: string;
+  /** Light background for photo placeholders (added in v2 Phase 3). */
+  color_tint?: string | null;
   sort_order: number;
   subcategories: Subcategory[];
 }

@@ -3,8 +3,10 @@
 // Smaller sheets on the map: 又去了一次, 你在這裡嗎?, new custom place, and filters.
 import { useEffect, useState } from "react";
 import Sheet from "@/components/Sheet";
+import VisitDetailsForm from "@/components/map/VisitDetailsForm";
 import { Button, Chip } from "@/components/ui";
 import type { Category } from "@/lib/data";
+import { loadVisit, type Visit } from "@/lib/details";
 import { searchPlaces, type LatLng, type MapController, type MapPoi } from "@/lib/map";
 import type { MapLog } from "@/lib/mapData";
 import { targetFromPoi, targetFromSearch, type PlaceTarget } from "@/lib/placeTarget";
@@ -13,34 +15,49 @@ import { createClient } from "@/lib/supabase/client";
 const todayTW = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 const yesterdayTW = () => new Date(Date.now() + 8 * 3600 * 1000 - 86400 * 1000).toISOString().slice(0, 10);
 
-/** 又去了一次: add a visit without re-ranking. */
+/** 又去了一次: add a visit without re-ranking, then the same 補充細節 as after ranking. */
 export function RevisitSheet({
   ranking,
+  categoryId,
   onDone,
   onClose,
 }: {
   ranking: MapLog;
+  categoryId: number | null;
   onDone: () => void;
   onClose: () => void;
 }) {
   const [day, setDay] = useState<"today" | "yesterday" | "pick">("today");
   const [picked, setPicked] = useState(todayTW());
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [visit, setVisit] = useState<Visit | null>(null);
 
-  async function save() {
+  async function create() {
     setBusy(true);
+    const supabase = createClient();
     const visited_on = day === "today" ? todayTW() : day === "yesterday" ? yesterdayTW() : picked;
-    const { error } = await createClient().from("visits").insert({
-      ranking_id: ranking.id,
-      place_id: ranking.place.id,
-      visited_on,
-      public_note: note.trim() || null,
-    });
-    setBusy(false);
-    if (error) setError("儲存失敗:" + error.message);
-    else onDone();
+    const { data, error } = await supabase
+      .from("visits")
+      .insert({ ranking_id: ranking.id, place_id: ranking.place.id, visited_on })
+      .select("id")
+      .single();
+    if (error || !data) {
+      setBusy(false);
+      setError("儲存失敗:" + (error?.message ?? ""));
+      return;
+    }
+    setVisit(await loadVisit(supabase, data.id));
+  }
+
+  if (visit) {
+    return (
+      <Sheet label="補充細節" onClose={onDone}>
+        <h2 className="font-serif text-xl font-bold">已記下這次造訪</h2>
+        <p className="mb-5 mt-1 text-sm text-muted">補充細節(都可以不填)</p>
+        <VisitDetailsForm visit={visit} categoryId={categoryId} onDone={onDone} onLater={onDone} />
+      </Sheet>
+    );
   }
 
   return (
@@ -63,18 +80,28 @@ export function RevisitSheet({
           className="mt-3 min-h-12 rounded-full border border-hairline px-5"
         />
       )}
-      <p className="section-label mb-3 mt-5">筆記(朋友看得到)</p>
-      <input
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        maxLength={140}
-        placeholder="這次點了期間限定"
-        className="min-h-12 w-full rounded-full border border-hairline px-5 outline-none focus:border-ink"
-      />
-      <Button className="mt-5 w-full" disabled={busy} onClick={save}>
-        儲存這次造訪
+      <Button className="mt-5 w-full" disabled={busy} onClick={create}>
+        下一步:補充細節
       </Button>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}
+    </Sheet>
+  );
+}
+
+/** Edit an earlier visit's details. */
+export function EditVisitSheet({
+  visit,
+  categoryId,
+  onDone,
+}: {
+  visit: Visit;
+  categoryId: number | null;
+  onDone: () => void;
+}) {
+  return (
+    <Sheet label="編輯造訪" onClose={onDone}>
+      <h2 className="mb-5 font-serif text-xl font-bold">編輯 {visit.visited_on.replaceAll("-", "/")} 的造訪</h2>
+      <VisitDetailsForm visit={visit} categoryId={categoryId} onDone={onDone} onLater={onDone} laterLabel="取消" />
     </Sheet>
   );
 }
@@ -225,10 +252,23 @@ export function CustomPlaceSheet({
   );
 }
 
+/** 條件 the map can filter by (see SPEC v2 filter sheet). 營業中 needs opening hours, which our map data lacks. */
+export const CONDITIONS = [
+  { id: "outlet", label: "有插座" },
+  { id: "no_limit", label: "不限時" },
+  { id: "pet", label: "寵物友善" },
+  { id: "price500", label: "人均 500 內" },
+  { id: "friends", label: "朋友去過" },
+] as const;
+export type ConditionId = (typeof CONDITIONS)[number]["id"];
+
 export interface MapFilters {
   minScore: number | null;
   showPois: boolean;
+  conditions: ConditionId[];
 }
+
+export const NO_FILTERS: MapFilters = { minScore: null, showPois: true, conditions: [] };
 
 const SCORE_OPTIONS: { label: string; value: number | null }[] = [
   { label: "不限", value: null },
@@ -252,6 +292,28 @@ export function FilterSheet({
   return (
     <Sheet label="篩選" onClose={onClose} dim>
       <h2 className="font-serif text-xl font-bold">篩選</h2>
+      <p className="section-label mb-3 mt-5">條件</p>
+      <div className="flex flex-wrap gap-2">
+        {CONDITIONS.map((c) => (
+          <Chip
+            key={c.id}
+            selected={draft.conditions.includes(c.id)}
+            onClick={() =>
+              setDraft({
+                ...draft,
+                conditions: draft.conditions.includes(c.id)
+                  ? draft.conditions.filter((x) => x !== c.id)
+                  : [...draft.conditions, c.id],
+              })
+            }
+          >
+            {c.label}
+          </Chip>
+        ))}
+      </div>
+      {draft.conditions.length > 0 && (
+        <p className="mt-2 text-xs text-muted">條件只看記錄過的地方(你和朋友標記的)。</p>
+      )}
       <p className="section-label mb-3 mt-5">我的分數</p>
       <div className="flex flex-wrap gap-2">
         {SCORE_OPTIONS.map((o) => (
@@ -282,7 +344,7 @@ export function FilterSheet({
         </span>
       </button>
       <div className="mt-6 flex gap-3">
-        <Button variant="secondary" onClick={() => setDraft({ minScore: null, showPois: true })}>
+        <Button variant="secondary" onClick={() => setDraft(NO_FILTERS)}>
           清除
         </Button>
         <Button className="flex-1" onClick={() => onApply(draft)}>

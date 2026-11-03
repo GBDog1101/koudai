@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Sheet from "@/components/Sheet";
+import VisitDetailsForm from "@/components/map/VisitDetailsForm";
 import { Button, Chip, ScoreRing } from "@/components/ui";
 import { FEELING_LABELS, newId, type Category } from "@/lib/data";
+import { loadVisit, type Visit } from "@/lib/details";
 import type { MapLog } from "@/lib/mapData";
 import { guessSubcategory, saveTarget, type PlaceTarget } from "@/lib/placeTarget";
 import {
@@ -70,8 +72,7 @@ export default function LogSheets({
   // Done
   const [result, setResult] = useState<RankUpdate | null>(null);
   const [rank, setRank] = useState(0);
-  const [visitId, setVisitId] = useState<string | null>(null);
-  const [note, setNote] = useState("");
+  const [visit, setVisit] = useState<Visit | null>(null);
 
   useEffect(() => {
     if (existing) return; // keep the ranking's own setting
@@ -160,16 +161,10 @@ export default function LogSheets({
     const mine = subRanks.find((r) => r.id === rankingId)!;
     setResult(mine);
     setRank(overallRank(mine, subRanks));
-    setVisitId((data as string | null) ?? null);
+    const visitId = (data as string | null) ?? null;
+    if (visitId) setVisit(await loadVisit(supabase, visitId));
     setStep("done");
     onSaved(pid);
-  }
-
-  async function finish() {
-    if (visitId && note.trim()) {
-      await createClient().from("visits").update({ public_note: note.trim() }).eq("id", visitId);
-    }
-    onClose(placeId);
   }
 
   // ───────── 比較 ─────────
@@ -235,30 +230,21 @@ export default function LogSheets({
             在你的『{sub.name}』裡排第 {rank} 名
           </p>
         </div>
-        {visitId && (
-          <div className="mt-6 rounded-[22px] bg-bg p-4">
-            <p className="section-label mb-2">補充細節</p>
-            <label className="block">
-              <span className="text-sm font-medium">筆記(朋友看得到)</span>
-              <input
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={140}
-                placeholder="湯頭很濃,排隊值得"
-                className="mt-2 min-h-12 w-full rounded-full border border-hairline bg-surface px-5 outline-none focus:border-ink"
-              />
-            </label>
-            <p className="mt-2 text-xs text-muted">照片、和誰去、標籤等細節即將推出。</p>
+        {visit ? (
+          <div className="mt-6">
+            <p className="section-label mb-3 text-center">補充細節(都可以不填)</p>
+            <VisitDetailsForm
+              visit={visit}
+              categoryId={category.id}
+              onDone={() => onClose(placeId)}
+              onLater={() => onClose(placeId)}
+            />
           </div>
-        )}
-        <div className="mt-5 flex gap-2">
-          <Button variant="secondary" onClick={() => onClose(placeId)}>
-            稍後再補
-          </Button>
-          <Button className="flex-1" onClick={finish}>
+        ) : (
+          <Button className="mt-6 w-full" onClick={() => onClose(placeId)}>
             完成
           </Button>
-        </div>
+        )}
       </Sheet>
     );
   }
