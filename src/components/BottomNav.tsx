@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 
 // SPEC v2: 動態 · 地圖 · 口袋 · 我的. Pages that belong to a tab light it up too.
 const TABS = [
-  { href: "/feed", label: "動態", also: ["/friends", "/invite"] },
+  { href: "/feed", label: "動態", also: ["/friends", "/invite", "/notifications"] },
   { href: "/map", label: "地圖", also: [] },
-  { href: "/pocket", label: "口袋", also: [] },
+  { href: "/pocket", label: "口袋", also: ["/lists"] },
   { href: "/me", label: "我的", also: [] },
 ];
 

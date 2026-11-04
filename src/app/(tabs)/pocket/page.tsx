@@ -13,11 +13,12 @@ import {
   type Category,
   type Ranking,
 } from "@/lib/data";
+import { createList, loadLists, type ListSummary } from "@/lib/lists";
 import { compareRank, overallRank } from "@/lib/ranking";
 import { createClient } from "@/lib/supabase/client";
 
-// 口袋 (My lists): 去過 · 想去 · 排名 (清單 arrives with v2 Phase 4)
-type Tab = "went" | "want" | "rank";
+// 口袋 (My lists): 去過 · 想去 · 排名 · 清單
+type Tab = "went" | "want" | "rank" | "lists";
 
 export default function PocketPage() {
   return (
@@ -30,20 +31,25 @@ export default function PocketPage() {
 function Pocket() {
   const router = useRouter();
   const params = useSearchParams();
-  const tab: Tab = (["went", "want", "rank"] as Tab[]).find((t) => t === params.get("tab")) ?? "went";
+  const tab: Tab = (["went", "want", "rank", "lists"] as Tab[]).find((t) => t === params.get("tab")) ?? "went";
   const [categories, setCategories] = useState<Category[]>([]);
   const [rankings, setRankings] = useState<Ranking[]>([]);
   const [loading, setLoading] = useState(true);
   const saved = useSavedPlaces();
+  const [lists, setLists] = useState<ListSummary[] | null>(null);
+  const [me, setMe] = useState("");
 
   useEffect(() => {
     const supabase = createClient();
     (async () => {
       const { data: auth } = await supabase.auth.getUser();
-      const [cats, { data }] = await Promise.all([
+      setMe(auth.user?.id ?? "");
+      const [cats, { data }, allLists] = await Promise.all([
         loadCategories(supabase),
         supabase.from("rankings").select(RANKING_COLUMNS).eq("user_id", auth.user?.id ?? ""),
+        loadLists(supabase),
       ]);
+      setLists(allLists);
       setCategories(cats);
       setRankings((data ?? []).map(normalizeRanking));
       setLoading(false);
@@ -54,6 +60,7 @@ function Pocket() {
     { id: "went", label: "去過", count: rankings.length },
     { id: "want", label: "想去", count: saved.items?.length ?? null },
     { id: "rank", label: "排名", count: null },
+    { id: "lists", label: "清單", count: lists?.length ?? null },
   ];
 
   return (
@@ -86,6 +93,8 @@ function Pocket() {
         <WentList rankings={rankings} categories={categories} />
       ) : tab === "want" ? (
         saved.items && <SavedList items={saved.items} onRemove={saved.remove} />
+      ) : tab === "lists" ? (
+        <ListsView lists={lists ?? []} me={me} />
       ) : (
         <RankView rankings={rankings} categories={categories} />
       )}
@@ -258,6 +267,82 @@ function RankView({ rankings, categories }: { rankings: Ranking[]; categories: C
         </Card>
       ) : (
         <EmptyCard />
+      )}
+    </>
+  );
+}
+
+/** 清單: your lists, lists you co-edit, and friends' lists. */
+function ListsView({ lists, me }: { lists: ListSummary[]; me: string }) {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    const id = await createList(createClient(), title);
+    router.push(`/lists/${id}`);
+  }
+
+  const mine = lists.filter((l) => l.owner_id === me || l.editor_ids.includes(me));
+  const friends = lists.filter((l) => l.owner_id !== me && !l.editor_ids.includes(me));
+
+  const Row = ({ l }: { l: ListSummary }) => (
+    <li className="border-b border-divider last:border-0">
+      <Link href={`/lists/${l.id}`} className="flex min-h-16 items-center justify-between gap-3 py-3">
+        <div className="min-w-0">
+          <p className="truncate font-serif text-[17px] font-bold">{l.title}</p>
+          <p className="text-xs text-muted">
+            {l.item_count} 個地方
+            {l.owner_id !== me && l.editor_ids.includes(me) && " · 共同編輯"}
+            {l.visibility === "friends" && l.owner_id === me && " · 朋友看得到"}
+            {l.share_id && " · 已分享連結"}
+          </p>
+        </div>
+        <span className="text-muted">→</span>
+      </Link>
+    </li>
+  );
+
+  return (
+    <>
+      <form onSubmit={create} className="mb-4">
+        <Card className="flex items-center gap-2 p-2 pl-5">
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={40}
+            placeholder="例如 台南兩天一夜"
+            aria-label="新清單名稱"
+            className="min-h-11 min-w-0 flex-1 bg-transparent outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!title.trim() || busy}
+            className="min-h-11 shrink-0 rounded-full bg-ink px-5 text-sm font-bold text-white disabled:opacity-40"
+          >
+            ＋ 建立新清單
+          </button>
+        </Card>
+      </form>
+
+      {mine.length === 0 ? (
+        <Card className="p-6 text-center text-sm text-muted">還沒有清單。建立一個,把想一起去的地方收在一起。</Card>
+      ) : (
+        <Card className="px-5">
+          <ul>{mine.map((l) => <Row key={l.id} l={l} />)}</ul>
+        </Card>
+      )}
+
+      {friends.length > 0 && (
+        <>
+          <p className="section-label mb-3 mt-6">朋友的清單</p>
+          <Card className="px-5">
+            <ul>{friends.map((l) => <Row key={l.id} l={l} />)}</ul>
+          </Card>
+        </>
       )}
     </>
   );
