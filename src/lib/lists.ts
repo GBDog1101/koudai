@@ -60,9 +60,12 @@ export async function loadList(supabase: SupabaseClient, id: string): Promise<Li
 }
 
 export async function createList(supabase: SupabaseClient, title: string) {
-  const { data, error } = await supabase.from("lists").insert({ title: title.trim() }).select("id").single();
+  // Make the id here instead of reading it back: the read rule for lists can't see
+  // a list in the same step it's created, so insert(...).select() is rejected.
+  const id = newId();
+  const { error } = await supabase.from("lists").insert({ id, title: title.trim() });
   if (error) throw error;
-  return data.id as string;
+  return id;
 }
 
 export async function updateList(

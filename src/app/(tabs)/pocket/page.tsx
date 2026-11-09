@@ -277,13 +277,20 @@ function ListsView({ lists, me }: { lists: ListSummary[]; me: string }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
     setBusy(true);
-    const id = await createList(createClient(), title);
-    router.push(`/lists/${id}`);
+    setFailed(false);
+    try {
+      const id = await createList(createClient(), title);
+      router.push(`/lists/${id}`);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
   }
 
   const mine = lists.filter((l) => l.owner_id === me || l.editor_ids.includes(me));
@@ -326,6 +333,7 @@ function ListsView({ lists, me }: { lists: ListSummary[]; me: string }) {
             ＋ 建立新清單
           </button>
         </Card>
+        {failed && <p className="mt-2 px-2 text-sm text-red-700">沒有建立成功,請再試一次。</p>}
       </form>
 
       {mine.length === 0 ? (
