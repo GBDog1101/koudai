@@ -196,11 +196,19 @@ export default function MapScreen() {
   };
 
   // ── create the map once categories are known (POI colors come from them) ──
+  // Keyed on the colors only, so adding a 細項 doesn't rebuild the map.
+  const colorsKey = useMemo(
+    () =>
+      categories.length
+        ? JSON.stringify(Object.fromEntries(categories.map((c) => [c.name, { ring: c.color_ring, text: c.color_text }])))
+        : "",
+    [categories],
+  );
   useEffect(() => {
-    if (!KEY || !containerRef.current || categories.length === 0) return;
+    if (!KEY || !containerRef.current || !colorsKey) return;
     let controller: MapController | null = null;
     let cancelled = false;
-    const colors = Object.fromEntries(categories.map((c) => [c.name, { ring: c.color_ring, text: c.color_text }]));
+    const colors = JSON.parse(colorsKey) as Record<string, { ring: string; text: string }>;
     createMap(
       containerRef.current,
       { center: TAIPEI, zoom: 12, categoryColors: colors },
@@ -221,7 +229,7 @@ export default function MapScreen() {
       cancelled = true;
       controller?.destroy();
     };
-  }, [categories]);
+  }, [colorsKey]);
 
   // ── facts for the 條件 filters (only loaded once someone opens the filter sheet) ──
   const [wantFacts, setWantFacts] = useState(false);
@@ -627,6 +635,15 @@ export default function MapScreen() {
           categories={categories}
           myRankings={mine}
           existing={sheet.rerank}
+          onSubcategoryAdded={(added) =>
+            setCategories((cats) =>
+              cats.map((c) =>
+                c.id === added.category_id && !c.subcategories.some((s) => s.id === added.id)
+                  ? { ...c, subcategories: [...c.subcategories, added] }
+                  : c,
+              ),
+            )
+          }
           onSaved={() => {
             reloadMine();
             setWantIds((ids) => {

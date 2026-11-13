@@ -84,10 +84,13 @@ Rules:
 
 Stored in tables so they can grow.
 
-- **美食**: 拉麵, 韓式, 火鍋, 小吃, 甜點, 其他
-- **咖啡廳**: 手沖, 甜點咖啡, 讀書友善, 其他
-- **商店**: 書店, 選物, 古著, 其他
-- **景點**: 自然, 老街, 展覽, 其他
+Built-in 細項 (expanded Nov 2026, migration 0009):
+- **美食**: 小吃, 拉麵, 火鍋, 韓式, 甜點, 牛肉麵, 日式, 早午餐, 早餐店, 便當, 燒肉, 壽司, 丼飯, 居酒屋, 熱炒, 台菜, 滷肉飯, 麵食, 鍋貼水餃, 小籠包, 港式, 泰式, 越南, 義式, 美式, 漢堡, 披薩, 牛排, 咖哩, 印度, 中式, 川菜, 海鮮, 燒烤, 吃到飽, 素食, 鹹酥雞, 麵包, 冰品, 豆花, 手搖飲, 酒吧, 其他
+- **咖啡廳**: 手沖, 甜點咖啡, 讀書友善, 精品咖啡, 老宅, 景觀, 茶館, 酒咖, 早午餐, 其他
+- **商店**: 書店, 選物, 古著, 文具, 唱片, 植物, 生活雜貨, 服飾, 香氛, 玩具公仔, 市集, 其他
+- **景點**: 自然, 老街, 展覽, 夜市, 公園, 步道, 海邊, 寺廟, 博物館, 觀景台, 溫泉, 市場, 其他
+
+**Picking a 細項** (記錄 sheet): up to 8 likely chips (the app's guess from the place's name and map tags, the 細項 you use most, then popular built-in ones) plus a search box over all 細項 in the category. If nothing matches, 「＋ 新增『…』」 adds it (1–12 characters, shared with everyone, `created_by` = who added it). 口袋 › 排名 shows only the 細項 you've ranked something in.
 
 **Labels** (any category): 約會, 聚餐, 一個人, 慶生, 適合讀書, 寵物友善, 要排隊, 送禮
 

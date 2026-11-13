@@ -233,11 +233,14 @@ function RankView({ rankings, categories }: { rankings: Ranking[]; categories: C
           <Chip selected={!subId} onClick={() => select(category.id, null)}>
             全部
           </Chip>
-          {category.subcategories.map((s) => (
-            <Chip key={s.id} selected={s.id === subId} onClick={() => select(category.id, s.id)}>
-              <span className="whitespace-nowrap">{s.name}</span>
-            </Chip>
-          ))}
+          {/* Only 細項 you've ranked something in (there are dozens in total). */}
+          {category.subcategories
+            .filter((s) => s.id === subId || rankings.some((r) => r.subcategory_id === s.id))
+            .map((s) => (
+              <Chip key={s.id} selected={s.id === subId} onClick={() => select(category.id, s.id)}>
+                <span className="whitespace-nowrap">{s.name}</span>
+              </Chip>
+            ))}
         </div>
       )}
 

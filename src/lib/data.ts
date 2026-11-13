@@ -18,6 +18,39 @@ export interface Subcategory {
   category_id: number;
   name: string;
   sort_order: number;
+  /** Set when a person added it (not one of the built-in 細項). */
+  created_by?: string | null;
+}
+
+/** Tidy a typed 細項 name: trim, single spaces, 面 → 麵, 臺 → 台. */
+export function cleanSubName(text: string): string {
+  return text.trim().replace(/\s+/g, " ").replace(/面/g, "麵").replace(/臺/g, "台");
+}
+
+/** Add a 細項 (or return the existing one if someone already added the same name). */
+export async function createSubcategory(
+  supabase: SupabaseClient,
+  categoryId: number,
+  name: string,
+): Promise<Subcategory> {
+  const clean = cleanSubName(name).slice(0, 12);
+  const { data: me } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from("subcategories")
+    .insert({ category_id: categoryId, name: clean, sort_order: 500, created_by: me.user?.id })
+    .select()
+    .single();
+  if (!error) return data as Subcategory;
+  if (error.code === "23505") {
+    const { data: existing } = await supabase
+      .from("subcategories")
+      .select()
+      .eq("category_id", categoryId)
+      .eq("name", clean)
+      .maybeSingle();
+    if (existing) return existing as Subcategory;
+  }
+  throw error;
 }
 
 export interface Place {

@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Sheet from "@/components/Sheet";
+import SubcategoryPicker from "@/components/map/SubcategoryPicker";
 import VisitDetailsForm from "@/components/map/VisitDetailsForm";
 import { TierBadge, useTierPack } from "@/components/TierBadge";
 import { Button, Chip } from "@/components/ui";
-import { newId, type Category } from "@/lib/data";
+import { createSubcategory, newId, type Category, type Subcategory } from "@/lib/data";
 import { loadVisit, type Visit } from "@/lib/details";
 import type { MapLog } from "@/lib/mapData";
 import { guessSubcategory, saveTarget, type PlaceTarget } from "@/lib/placeTarget";
@@ -42,6 +43,7 @@ export default function LogSheets({
   existing,
   onSaved,
   onClose,
+  onSubcategoryAdded,
 }: {
   target: PlaceTarget;
   categories: Category[];
@@ -51,6 +53,8 @@ export default function LogSheets({
   onSaved: (placeId: string) => void;
   /** Called when the user leaves the done sheet (or cancels). */
   onClose: (placeId: string | null) => void;
+  /** A new 細項 was added from the search, so the map screen can know about it. */
+  onSubcategoryAdded: (sub: Subcategory) => void;
 }) {
   const [step, setStep] = useState<"form" | "compare" | "done">("form");
   const [busy, setBusy] = useState(false);
@@ -90,6 +94,11 @@ export default function LogSheets({
   }, [existing]);
 
   const category = categories.find((c) => c.id === categoryId) ?? null;
+  const usedCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const r of myRankings) counts.set(r.subcategory_id, (counts.get(r.subcategory_id) ?? 0) + 1);
+    return counts;
+  }, [myRankings]);
   const sub = category?.subcategories.find((s) => s.id === subId) ?? null;
 
   // Other places in the same 細項 + tier: only then can the new one be sorted among them.
@@ -302,13 +311,19 @@ export default function LogSheets({
       {category && (
         <>
           <p className="section-label mb-3 mt-5">細項</p>
-          <div className="flex flex-wrap gap-2">
-            {category.subcategories.map((s) => (
-              <Chip key={s.id} selected={s.id === subId} onClick={() => setSubId(s.id)}>
-                {s.name}
-              </Chip>
-            ))}
-          </div>
+          <SubcategoryPicker
+            key={category.id}
+            category={category}
+            selectedId={subId}
+            guessId={guessSubcategory(category, target)}
+            usedCounts={usedCounts}
+            onSelect={setSubId}
+            onCreate={async (name) => {
+              const created = await createSubcategory(createClient(), category.id, name);
+              onSubcategoryAdded(created);
+              return created;
+            }}
+          />
         </>
       )}
 
