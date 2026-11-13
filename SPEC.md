@@ -72,7 +72,7 @@ Rules:
 - Touch targets ≥ 44px; text contrast ≥ 4.5:1
 
 **Map markers**
-- Logged place: 42px white circle, 2.5px ring in category color, thin line icon (bowl / cup / bag / mountain) in category text color, small ink pill below with the score in serif. Selected: filled with category color, white icon, scale 1.15.
+- Logged place: 42px white circle, 2.5px ring in category color, thin line icon (bowl / cup / bag / mountain) in category text color, small tier stamp below in the tier's color. Selected: filled with category color, white icon, scale 1.15.
 - Not-yet-logged place: 16px white dot with grey (`#8A8F99`) ring and a small name label; selected = ink-filled 20px dot.
 - Cluster (zoomed out): neighborhood-colored circle with white border and white serif count, plus a white name pill below. Count = logged places in that area.
 
@@ -113,7 +113,7 @@ Rankings are always within one subcategory (ramen vs ramen).
 - `labels`: id, name, sort_order
 - `attributes`: id, category_id, name, sort_order
 - `places`: id, apple_place_id, name, area (neighborhood), city, lat, lng, created_at — subject to Apple's storage rules; see §1
-- `rankings`: one row per user + place. id, user_id, place_id, subcategory_id, feeling (`like` | `ok` | `dislike`), rank_position (int, within user + subcategory + bucket), score (numeric, 1 decimal), visibility (`private` | `friends`), created_at, updated_at. Unique (user_id, place_id).
+- `rankings`: one row per user + place. id, user_id, place_id, subcategory_id, tier (`S` | `A` | `B` | `C` | `D`), rank_position (int, within user + subcategory + tier), score (numeric, 1 decimal, hidden; inside the tier's range), visibility (`private` | `friends`), created_at, updated_at. Unique (user_id, place_id).
 - `visits`: one row per visit. id, user_id, place_id, ranking_id, visited_on (date), price_band, public_note (≤ 140 chars), private_note (only the owner can ever read it), created_at
 - `visit_companions`: visit_id, companion_user_id (friends tagged; they get a notification and may confirm)
 - `visit_labels`: visit_id, label_id
@@ -135,20 +135,19 @@ Rankings are always within one subcategory (ramen vs ramen).
 
 ---
 
-## 5. Ranking algorithm
+## 5. Ranking algorithm — tiers S / A / B / C / D (owner decision, Nov 2026)
 
-Unchanged from v1, applied to `rankings`:
+Replaces 喜歡 / 還可以 / 不太行 + a visible 0–10 score. Applied to `rankings` (migration 0008).
 
-1. Feeling picks a bucket: like = 6.7–10.0, ok = 3.4–6.6, dislike = 0.0–3.3.
-2. Take the user's rankings in the same subcategory and bucket, ordered best → worst.
-3. Binary insertion: compare with the middle item ("你比較喜歡哪一個?"), narrow to the upper or lower half, repeat (about log₂(n) questions).
-4. 「很難比,差不多」 = equal: insert next to that item and stop.
-5. Recompute scores for every item in that bucket, spread evenly from the bucket's top to bottom by position.
-6. Show the result: score + 「在你的『拉麵』裡排第 N 名」.
+1. The user puts the place in a tier: **S** 一定要去 · **A** 很推 · **B** 不錯 · **C** 普通 · **D** 不推. One tap; this is the whole ranking for most logs.
+2. Optional: 「和同一層的 N 個地方比一比」 sorts it among the user's places in the same 細項 + tier with binary insertion (你比較喜歡哪一個?, about log₂(n) questions; 「很難比,差不多」 = tie). Without sorting, a new place goes to the bottom of its tier; re-ranking without changing 細項 or tier keeps its place.
+3. Each tier owns a hidden score range: S 9.0–10, A 7.5–8.9, B 5.0–7.4, C 3.0–4.9, D 0–2.9. Places are spread evenly across their tier's range by position, so sorting by score always gives S > A > B > C > D and friends' places stay comparable. The app never shows the number.
+4. Show the result: the tier stamp + 「S 級 · 在你的『拉麵』裡排第 N 名」.
+5. Label packs (我的 → 評級標籤, saved per device): S/A/B/C/D (default) or 夯 / 頂級 / 人上人 / NPC / 拉完了. Only the words change; the database always stores S–D.
 
-Empty bucket → insert with no questions. Logging a place again (又去了一次) adds a visit; it does not re-rank unless the user chooses 「重新排名」.
+`rank_position` is counted inside each tier (per user + 細項), ties share a number. Logging a place again (又去了一次) adds a visit; it does not re-rank unless the user chooses 「重新排名」.
 
-Write as a pure, unit-tested function (`lib/ranking.ts`), separate from the UI.
+Pure, unit-tested functions in `lib/ranking.ts`; colors and label packs in `lib/tiers.ts`.
 
 ---
 
@@ -174,9 +173,9 @@ Write as a pure, unit-tested function (`lib/ranking.ts`), separate from the UI.
 - **Filter sheet**: 條件 (營業中, 有插座, 不限時, 寵物友善, 人均 500 內, 朋友去過), 我的分數 (不限 / 8.0 以上 / 8.5 以上), 顯示 (還沒記錄的地方 on/off); 清除 / 顯示 N 個地方.
 
 ### Logging flow (sheets over the map; the map stays visible behind)
-- **記錄 sheet**: place name + area; 類別 chips (pre-filled from the place); 細項 chips (+其他); 整體感覺 (喜歡 / 還可以 / 不太行); button 「下一步:比較排名」 (or 「完成記錄」 if no comparison is needed). Note under the button: details can be added after ranking.
-- **Compare sheet**: 「拉麵 · 2 / 3」, question 你比較喜歡哪一個?, the new place (ink border) vs an existing place (with score), 「很難比,差不多」.
-- **Done + 補充細節 sheet**: score in a ring, 「{名稱} 已收進口袋」, rank sentence, then an optional details card:
+- **記錄 sheet**: place name + area; 類別 chips (pre-filled from the place); 細項 chips (+其他); 評級 (S / A / B / C / D with short hints); button 「完成記錄」, plus 「和同一層的 N 個地方比一比」 when the tier already has places. Note under the button: details can be added after ranking.
+- **Compare sheet**: 「拉麵 · 2 / 3」, question 你比較喜歡哪一個?, the new place (ink border) vs an existing place (with its tier stamp), 「很難比,差不多」.
+- **Done + 補充細節 sheet**: tier stamp (lands with a small stamp animation), 「{名稱} 已收進口袋」, rank sentence, then an optional details card:
   - 照片 (up to 10), 和誰去 (friend chips), 造訪日期 (今天 / 昨天 / 選擇日期), 標籤, category attributes, 人均消費, 最愛餐點, 筆記(朋友看得到), 私人筆記(只有你看得到)
   - Buttons: 稍後再補 / 完成
 - On completion: return to the map with the place card open, the new score badge on the map, and a toast showing stamp progress (「公館 集章 4 / 5」 or 「收集到『公館』章!」).

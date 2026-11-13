@@ -1,6 +1,6 @@
 // Shared types and database helpers.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Feeling } from "./ranking";
+import type { Tier } from "./ranking";
 
 export interface Category {
   id: number;
@@ -37,7 +37,7 @@ export interface Ranking {
   id: string;
   place_id: string;
   subcategory_id: number;
-  feeling: Feeling;
+  tier: Tier;
   note: string | null;
   rank_position: number;
   score: number;
@@ -61,12 +61,6 @@ export function latestNote(visits: VisitNote[] | null | undefined): string | nul
   );
   return withNote[0]?.public_note ?? null;
 }
-
-export const FEELING_LABELS: Record<Feeling, string> = {
-  like: "喜歡",
-  ok: "還可以",
-  dislike: "不太行",
-};
 
 export async function loadCategories(supabase: SupabaseClient): Promise<Category[]> {
   const { data, error } = await supabase
@@ -93,7 +87,7 @@ export function normalizeRanking(row: Record<string, unknown>): Ranking {
 }
 
 export const RANKING_COLUMNS =
-  "id, place_id, subcategory_id, feeling, rank_position, score, visibility, place:places(name, area, lat), visits(public_note, visited_on, created_at)";
+  "id, place_id, subcategory_id, tier, rank_position, score, visibility, place:places(name, area, lat), visits(public_note, visited_on, created_at)";
 
 /** Random id that also works on http:// (crypto.randomUUID needs https). */
 export function newId(): string {

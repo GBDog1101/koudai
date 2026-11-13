@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import Sheet from "@/components/Sheet";
 import { PlaceChips, PlaceDetails, usePlaceSummary } from "@/components/map/PlaceDetails";
-import { Button, ScoreRing } from "@/components/ui";
+import { TierBadge } from "@/components/TierBadge";
+import { Button } from "@/components/ui";
 import type { Category } from "@/lib/data";
 import type { Visit } from "@/lib/details";
 import { directionsUrl } from "@/lib/map";
@@ -93,11 +94,11 @@ export default function PlaceCard({
           )}
           {!mine && friend && sub && (
             <p className="mt-1 text-sm text-muted">
-              {friend.ownerName} 的{sub.name}評分
+              {friend.ownerName} 的{sub.name}評級
             </p>
           )}
         </div>
-        {shown && cat && <ScoreRing score={shown.score} color={cat.color_ring} size={56} />}
+        {shown && cat && <TierBadge tier={shown.tier} size={56} />}
       </div>
 
       <PlaceChips summary={summary} />

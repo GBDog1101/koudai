@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import Sheet from "@/components/Sheet";
+import { useTierPack } from "@/components/TierBadge";
 import { Button, Card, Chip } from "@/components/ui";
 import { RANKING_COLUMNS, normalizeRanking, type Ranking } from "@/lib/data";
 import { loadFriendGraph, loadProfiles, type Profile } from "@/lib/friends";
@@ -22,6 +23,7 @@ import { searchPlaces } from "@/lib/map";
 import { saveTarget, targetFromSearch, type PlaceTarget } from "@/lib/placeTarget";
 import { lineShareUrl } from "@/lib/social";
 import { createClient } from "@/lib/supabase/client";
+import { TIER_PACKS } from "@/lib/tiers";
 
 export default function ListPage() {
   const { id } = useParams<{ id: string }>();
@@ -35,6 +37,7 @@ export default function ListPage() {
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState("");
   const [copied, setCopied] = useState(false);
+  const labels = TIER_PACKS[useTierPack()].labels;
 
   const reload = useCallback(async () => {
     const supabase = createClient();
@@ -74,7 +77,7 @@ export default function ListPage() {
 
   const isOwner = list.owner_id === me;
   const canEdit = isOwner || list.editor_ids.includes(me);
-  const scoreOf = (placeId: string) => myRankings.find((r) => r.place_id === placeId)?.score ?? null;
+  const tierFor = (placeId: string) => myRankings.find((r) => r.place_id === placeId)?.tier ?? null;
   const shareUrl = list.share_id && typeof window !== "undefined" ? `${window.location.origin}/l/${list.share_id}` : "";
 
   async function move(i: number, dir: -1 | 1) {
@@ -173,14 +176,14 @@ export default function ListPage() {
         {list.items.length === 0 && <p className="py-5 text-center text-sm text-muted">還沒有地方。</p>}
         <ol>
           {list.items.map((it, i) => {
-            const score = scoreOf(it.place_id);
+            const tier = tierFor(it.place_id);
             return (
               <li key={it.place_id} className="flex items-center gap-2 border-b border-divider py-3 last:border-0">
                 <span className="w-5 text-center font-serif font-bold text-muted">{i + 1}</span>
                 <Link href={`/map?place=${it.place_id}`} className="min-w-0 flex-1">
                   <p className="truncate font-serif text-[17px] font-bold">{it.place.name}</p>
                   <p className="text-xs text-muted">
-                    {[it.place.area, score !== null ? `我的 ${score.toFixed(1)}` : null].filter(Boolean).join(" · ")}
+                    {[it.place.area, tier ? `我的 ${labels[tier]}` : null].filter(Boolean).join(" · ")}
                   </p>
                 </Link>
                 {canEdit && (
@@ -295,6 +298,7 @@ function AddPlaceSheet({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PlaceTarget[]>([]);
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const labels = TIER_PACKS[useTierPack()].labels;
 
   useEffect(() => {
     const q = query.trim();
@@ -353,7 +357,7 @@ function AddPlaceSheet({
               key={r.id}
               k={r.place_id}
               t={{ id: r.place_id, name: r.place.name, lat: r.place.lat, lng: null, address: null, area: r.place.area, city: null, source: "manual", source_id: null }}
-              right={[r.place.area, r.score.toFixed(1)].filter(Boolean).join(" · ")}
+              right={[r.place.area, labels[r.tier]].filter(Boolean).join(" · ")}
               done={existing.has(r.place_id) || added.has(r.place_id)}
             />
           ))}

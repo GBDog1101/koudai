@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
-import { Card, ScoreRing } from "@/components/ui";
+import { TierBadge } from "@/components/TierBadge";
+import { Card } from "@/components/ui";
+import { tierOf } from "@/lib/tiers";
 
 // Read-only shared list. Anyone with the link can open it, even without an account.
 // The database function get_shared_list only returns the one list this link covers.
@@ -65,7 +67,7 @@ export default async function SharedListPage({ params }: { params: Promise<{ id:
     <main className="px-4 pb-16 pt-8">
       <p className="font-serif text-lg font-bold text-muted">口袋</p>
       <h1 className="mt-2 font-serif text-2xl font-bold">{titleFor(rows, true)}</h1>
-      <p className="mt-1 text-sm text-muted">{rows.length} 個地方 · 依分數排序</p>
+      <p className="mt-1 text-sm text-muted">{rows.length} 個地方 · 依評級排序</p>
 
       <Card className="mt-6 px-5">
         <ol>
@@ -89,7 +91,7 @@ export default async function SharedListPage({ params }: { params: Promise<{ id:
                         .join(" · ")}
                     </p>
                   </div>
-                  <ScoreRing score={r.score} color={r.color_ring} size={44} />
+                  <TierBadge tier={tierOf(r.score)} size={44} />
                 </div>
                 {r.note && <p className="ml-10 mt-2 text-sm text-muted">「{r.note}」</p>}
               </li>

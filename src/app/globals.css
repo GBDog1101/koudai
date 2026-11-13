@@ -34,3 +34,16 @@ body {
   letter-spacing: 2px;
   color: var(--color-muted);
 }
+
+/* The tier stamp landing on the 完成 sheet, like pressing a rubber stamp. */
+@keyframes stamp-in {
+  0% { transform: scale(1.6) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(0.94) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.stamp-in {
+  animation: stamp-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp-in { animation: none; }
+}

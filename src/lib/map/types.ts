@@ -10,11 +10,19 @@ export interface LatLng {
 /** Our category names. Map data gets sorted into these. */
 export type CategoryName = "美食" | "咖啡廳" | "商店" | "景點";
 
-/** A place the user has ranked: drawn as a score badge (and grouped into clusters when zoomed out). */
+/** A place the user has ranked: drawn with a tier stamp (and grouped into clusters when zoomed out). */
+export interface PinBadge {
+  text: string;
+  bg: string;
+  fg: string;
+  border: string;
+}
+
 export interface MapPin extends LatLng {
   id: string;
   name: string;
-  score: number;
+  /** The tier stamp under the pin, already in the user's label pack. */
+  badge: PinBadge;
   area: string | null;
   categoryId: number;
   categoryName: string;

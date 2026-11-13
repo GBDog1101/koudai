@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import Sheet from "@/components/Sheet";
+import { useTierPack } from "@/components/TierBadge";
 import { Button, Card } from "@/components/ui";
 import type { Ranking } from "@/lib/data";
 import { timeAgo, type Profile } from "@/lib/friends";
@@ -11,6 +12,7 @@ import { searchPlaces } from "@/lib/map";
 import { saveTarget, targetFromSearch, type PlaceTarget } from "@/lib/placeTarget";
 import { answerQuestion, deleteQuestion, type Question } from "@/lib/social";
 import { createClient } from "@/lib/supabase/client";
+import { TIER_PACKS } from "@/lib/tiers";
 
 // 「問朋友:今天吃什麼?」 post + friends' answers (each answer is a place).
 export default function QuestionCard({
@@ -108,6 +110,7 @@ function AnswerSheet({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const labels = TIER_PACKS[useTierPack()].labels;
 
   // Your own best places first, then anything from search.
   const myTop = [...myRankings].sort((a, b) => b.score - a.score);
@@ -202,7 +205,7 @@ function AnswerSheet({
                 <li key={r.id} className="border-b border-divider last:border-0">
                   <button onClick={() => setPicked(fromRanking(r))} className="flex min-h-12 w-full items-center justify-between gap-3 text-left">
                     <span className="truncate font-medium">{r.place.name}</span>
-                    <span className="shrink-0 text-xs text-muted">{r.score.toFixed(1)}</span>
+                    <span className="shrink-0 text-xs text-muted">{labels[r.tier]}</span>
                   </button>
                 </li>
               ))}

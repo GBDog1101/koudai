@@ -254,7 +254,7 @@ export const createMap: CreateMap = async (container, options, events) => {
         if (!pin) continue;
         const info: PinInfo = {
           name: pin.name,
-          score: pin.score,
+          badge: pin.badge,
           categoryName: pin.categoryName,
           ring: pin.ring,
           text: pin.text,

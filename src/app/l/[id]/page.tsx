@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
-import { Card, ScoreRing } from "@/components/ui";
+import { TierBadge } from "@/components/TierBadge";
+import { Card } from "@/components/ui";
+import { tierOf } from "@/lib/tiers";
 
 // Read-only shared 清單. Anyone with the link can open it, even without an account.
 
@@ -62,7 +64,7 @@ export default async function PublicListPage({ params }: { params: Promise<{ id:
                 <p className="truncate font-serif text-[17px] font-bold">{r.place_name}</p>
                 <p className="truncate text-xs text-muted">{[r.area, r.category_name].filter(Boolean).join(" · ")}</p>
               </div>
-              {r.owner_score !== null && <ScoreRing score={Number(r.owner_score)} color={r.color_ring ?? "#5C6270"} size={44} />}
+              {r.owner_score !== null && <TierBadge tier={tierOf(Number(r.owner_score))} size={44} />}
             </li>
           ))}
         </ol>

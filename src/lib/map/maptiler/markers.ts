@@ -1,5 +1,10 @@
 // Builds the HTML for map pins and clusters (SPEC.md section 2, "Map markers").
 // These are plain DOM elements because MapLibre places them on the map itself.
+import type { PinBadge } from "../types";
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 
 const ICONS: Record<string, string> = {
   // bowl
@@ -26,22 +31,22 @@ export function iconSvg(categoryName: string, color: string, size = 20): string 
 
 export interface PinInfo {
   name: string;
-  score: number;
+  badge: PinBadge;
   categoryName: string;
   ring: string;
   text: string;
 }
 
-/** 42px white circle with a category ring + icon, and a small score pill underneath. */
+/** 42px white circle with a category ring + icon, and a small tier stamp underneath. */
 export function createPinElement(info: PinInfo, onClick: () => void): HTMLElement {
   const el = document.createElement("button");
   el.type = "button";
-  el.setAttribute("aria-label", `${info.name} ${info.score.toFixed(1)} 分`);
+  el.setAttribute("aria-label", `${info.name} ${info.badge.text}`);
   el.style.cssText = "background:none;border:0;padding:0;cursor:pointer;";
   el.innerHTML = `
     <div data-inner style="display:flex;flex-direction:column;align-items:center;transition:transform .15s ease;">
       <div data-circle style="width:42px;height:42px;border-radius:50%;background:#fff;border:2.5px solid ${info.ring};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(30,36,51,.12);box-sizing:border-box;"></div>
-      <div style="margin-top:-6px;background:#1E2433;color:#fff;border-radius:999px;padding:1px 7px;font:700 11px/1.5 var(--font-serif);">${info.score.toFixed(1)}</div>
+      <div style="margin-top:-6px;min-width:20px;text-align:center;background:${info.badge.bg};color:${info.badge.fg};border:1px solid ${info.badge.border};border-radius:6px;padding:0 5px;font:700 11px/1.5 var(--font-serif);white-space:nowrap;">${escapeHtml(info.badge.text)}</div>
     </div>`;
   setPinSelected(el, info, false);
   el.addEventListener("click", (e) => {

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import Avatar from "@/components/Avatar";
-import { Card, ScoreRing } from "@/components/ui";
+import { TierBadge, useTierPack } from "@/components/TierBadge";
+import { Card } from "@/components/ui";
 import type { Label } from "@/lib/details";
 import { timeAgo, type Profile } from "@/lib/friends";
 import type { Lookup } from "@/lib/mapData";
@@ -17,6 +18,7 @@ import {
   type FeedVisit,
 } from "@/lib/social";
 import { createClient } from "@/lib/supabase/client";
+import { tierOf, tierPhrase } from "@/lib/tiers";
 
 // One friend's visit in 動態.
 export default function VisitCard({
@@ -51,6 +53,7 @@ export default function VisitCard({
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const pack = useTierPack();
 
   if (!cat || !sub) return null;
 
@@ -87,7 +90,7 @@ export default function VisitCard({
     setCommentCount((n) => n - 1);
   }
 
-  const shareText = `${name(v.user_id)} 在口袋推薦「${v.place.name}」${v.score.toFixed(1)} 分${v.note ? `:「${v.note}」` : ""}`;
+  const shareText = `${name(v.user_id)} 在口袋把「${v.place.name}」排在 ${tierPhrase(tierOf(v.score), pack)}${v.note ? `:「${v.note}」` : ""}`;
 
   return (
     <Card className="p-5">
@@ -111,7 +114,7 @@ export default function VisitCard({
           </p>
           <p className="mt-1 truncate font-serif text-xl font-bold">{v.place.name}</p>
         </div>
-        <ScoreRing score={v.score} color={cat.color_ring} size={52} />
+        <TierBadge tier={tierOf(v.score)} size={52} />
       </Link>
 
       {/* Photos */}

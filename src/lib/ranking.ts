@@ -1,59 +1,66 @@
 /**
- * Ranking algorithm (SPEC.md section 5).
- *
- * Pure functions only — no database, no React — so it is easy to test.
+ * Ranking (tiers S / A / B / C / D). Pure functions only — no database, no React — so it is easy to test.
  *
  * How it works, in plain words:
- * 1. The feeling (喜歡 / 還可以 / 不太行) picks a score range ("bucket").
- * 2. We look at the user's places in the same subcategory AND same bucket, best → worst.
- * 3. We ask "which do you like more?" against the middle one, then keep halving
- *    the list (binary search) until we know where the new place goes.
- * 4. "很難比,跳過" means "about the same": the new place ties with that one.
- * 5. Scores inside the bucket are spread evenly from the top of the range to the bottom.
+ * 1. You put a place in a tier: S (best) … D. That is the whole ranking for most logs.
+ * 2. Optionally you can sort it among your other places in the same 細項 + tier:
+ *    we ask "which do you like more?" against the middle one, then keep halving the list
+ *    (binary search) until we know where it goes. 「很難比,差不多」 makes a tie.
+ *    Skip the sorting and the new place simply goes to the bottom of its tier.
+ * 3. Every tier owns a hidden score range (S = 9.0–10, A = 7.5–8.9 …). Places in a tier are
+ *    spread evenly across its range, so sorting by score always gives S above A above B, and
+ *    friends' places can still be compared. The app shows the tier, not the number.
  *
  * Ties are stored as places sharing the same rank_position.
- * rank_position is counted inside each feeling group (SPEC v2), "competition style": 1, 2, 2, 4 …
- * For display, overallRank() turns it into the place within the whole subcategory
- * (all 喜歡 first, then 還可以, then 不太行).
+ * rank_position is counted inside each tier, "competition style": 1, 2, 2, 4 …
+ * overallRank() gives the place within the whole 細項 (all S first, then A, …).
  */
 
-export type Feeling = "like" | "ok" | "dislike";
+export type Tier = "S" | "A" | "B" | "C" | "D";
 
-export const FEELINGS: Feeling[] = ["like", "ok", "dislike"];
+export const TIERS: Tier[] = ["S", "A", "B", "C", "D"];
 
-export const BUCKETS: Record<Feeling, { top: number; bottom: number }> = {
-  like: { top: 10.0, bottom: 6.7 },
-  ok: { top: 6.6, bottom: 3.4 },
-  dislike: { top: 3.3, bottom: 0.0 },
+/** Hidden score range of each tier. Ranges don't overlap (scores have 1 decimal). */
+export const TIER_RANGES: Record<Tier, { top: number; bottom: number }> = {
+  S: { top: 10.0, bottom: 9.0 },
+  A: { top: 8.9, bottom: 7.5 },
+  B: { top: 7.4, bottom: 5.0 },
+  C: { top: 4.9, bottom: 3.0 },
+  D: { top: 2.9, bottom: 0.0 },
 };
 
-/** One of the user's existing logs in a subcategory. */
+/** Which tier a stored score belongs to. */
+export function tierOf(score: number): Tier {
+  return TIERS.find((t) => score >= TIER_RANGES[t].bottom) ?? "D";
+}
+
+/** One of the user's existing rankings in a 細項. */
 export interface RankedItem {
   id: string;
-  feeling: Feeling;
+  tier: Tier;
   rank_position: number;
 }
 
-/** What gets written back to the database for each log. */
+/** What gets written back to the database for each ranking. */
 export interface RankUpdate {
   id: string;
-  feeling: Feeling;
+  tier: Tier;
   rank_position: number;
   score: number;
 }
 
-/** A group of tied items (usually just one). */
-type Tier = string[];
+/** Places that are tied with each other (usually just one). */
+type Group = string[];
 
-/** Where the new item ends up inside its bucket. */
+/** Where the new place ends up inside its tier. */
 export type Placement =
-  | { kind: "insert"; index: number } // becomes its own tier at this tier index
-  | { kind: "tie"; index: number }; // joins the existing tier at this index
+  | { kind: "insert"; index: number } // becomes its own group at this index
+  | { kind: "tie"; index: number }; // joins the existing group at this index
 
 export interface Session {
-  feeling: Feeling;
-  tiers: Tier[];
-  /** The answer is somewhere in tier slots lo..hi (inclusive). */
+  tier: Tier;
+  groups: Group[];
+  /** The answer is somewhere in group slots lo..hi (inclusive). */
   lo: number;
   hi: number;
   asked: number;
@@ -62,60 +69,55 @@ export interface Session {
 
 export type Choice = "new" | "existing" | "skip";
 
-/** Group items of one feeling into tiers, best first. */
-export function buildTiers(items: RankedItem[], feeling: Feeling): Tier[] {
+/** Group the places of one tier, best first. */
+export function buildGroups(items: RankedItem[], tier: Tier): Group[] {
   const sorted = items
-    .filter((i) => i.feeling === feeling)
+    .filter((i) => i.tier === tier)
     .sort((a, b) => a.rank_position - b.rank_position || a.id.localeCompare(b.id));
-  const tiers: Tier[] = [];
+  const groups: Group[] = [];
   let lastRank: number | null = null;
   for (const item of sorted) {
-    if (item.rank_position === lastRank) {
-      tiers[tiers.length - 1].push(item.id);
-    } else {
-      tiers.push([item.id]);
+    if (item.rank_position === lastRank) groups[groups.length - 1].push(item.id);
+    else {
+      groups.push([item.id]);
       lastRank = item.rank_position;
     }
   }
-  return tiers;
+  return groups;
 }
 
-/** Start comparing a new item. If the bucket is empty, it's placed right away. */
-export function startSession(items: RankedItem[], feeling: Feeling): Session {
-  const tiers = buildTiers(items, feeling);
-  const session: Session = { feeling, tiers, lo: 0, hi: tiers.length, asked: 0, placement: null };
-  return settle(session);
+/** Start sorting a new place inside its tier. If the tier is empty, it's placed right away. */
+export function startSession(items: RankedItem[], tier: Tier): Session {
+  const groups = buildGroups(items, tier);
+  return settle({ tier, groups, lo: 0, hi: groups.length, asked: 0, placement: null });
 }
 
 function settle(s: Session): Session {
-  if (s.placement === null && s.lo >= s.hi) {
-    return { ...s, placement: { kind: "insert", index: s.lo } };
-  }
+  if (s.placement === null && s.lo >= s.hi) return { ...s, placement: { kind: "insert", index: s.lo } };
   return s;
 }
 
-/** Which existing item to compare with next, or null when finished. */
-export function currentComparison(s: Session): { tierIndex: number; itemId: string } | null {
+/** Skip sorting: the new place goes to the bottom of its tier. */
+export function placeAtBottom(s: Session): Session {
+  return { ...s, placement: { kind: "insert", index: s.groups.length } };
+}
+
+/** Which existing place to compare with next, or null when finished. */
+export function currentComparison(s: Session): { groupIndex: number; itemId: string } | null {
   if (s.placement) return null;
   const mid = Math.floor((s.lo + s.hi) / 2);
-  return { tierIndex: mid, itemId: s.tiers[mid][0] };
+  return { groupIndex: mid, itemId: s.groups[mid][0] };
 }
 
 /** Apply the user's answer and move to the next question (or finish). */
 export function answer(s: Session, choice: Choice): Session {
   const cmp = currentComparison(s);
   if (!cmp) return s;
-  const mid = cmp.tierIndex;
+  const mid = cmp.groupIndex;
   const asked = s.asked + 1;
-  if (choice === "skip") {
-    return { ...s, asked, placement: { kind: "tie", index: mid } };
-  }
-  if (choice === "new") {
-    // New place is better → it goes above mid.
-    return settle({ ...s, asked, hi: mid });
-  }
-  // Existing place is better → new goes below mid.
-  return settle({ ...s, asked, lo: mid + 1 });
+  if (choice === "skip") return { ...s, asked, placement: { kind: "tie", index: mid } };
+  if (choice === "new") return settle({ ...s, asked, hi: mid }); // new is better → above mid
+  return settle({ ...s, asked, lo: mid + 1 }); // existing is better → below mid
 }
 
 /** For the "2 / 3" label: question number now, and the most questions it could take. */
@@ -124,76 +126,63 @@ export function progress(s: Session): { current: number; total: number } {
   return { current: s.asked + 1, total: s.asked + remaining };
 }
 
-/** Evenly spread scores across tiers, top of bucket to bottom. Rounded to 1 decimal. */
-export function bucketScores(feeling: Feeling, tierCount: number): number[] {
-  const { top, bottom } = BUCKETS[feeling];
-  if (tierCount === 1) return [top];
-  const step = (top - bottom) / (tierCount - 1);
-  return Array.from({ length: tierCount }, (_, k) => round1(top - k * step));
+/** Evenly spread hidden scores across a tier's groups, top of the range to the bottom. */
+export function tierScores(tier: Tier, groupCount: number): number[] {
+  const { top, bottom } = TIER_RANGES[tier];
+  if (groupCount === 1) return [top];
+  const step = (top - bottom) / (groupCount - 1);
+  return Array.from({ length: groupCount }, (_, k) => Math.round((top - k * step) * 10) / 10);
 }
 
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
-}
-
-/** Turn tiers for all three buckets into rank positions (per bucket) + scores for every item. */
-function layout(tiersByFeeling: Record<Feeling, Tier[]>): RankUpdate[] {
+/** Turn the groups of every tier into rank positions (per tier) + hidden scores. */
+function layout(groupsByTier: Record<Tier, Group[]>): RankUpdate[] {
   const out: RankUpdate[] = [];
-  for (const feeling of FEELINGS) {
-    const tiers = tiersByFeeling[feeling];
-    const scores = bucketScores(feeling, tiers.length);
-    let itemsAbove = 0; // restarts for each feeling group
-    tiers.forEach((tier, k) => {
-      for (const id of tier) {
-        out.push({ id, feeling, rank_position: itemsAbove + 1, score: scores[k] });
-      }
-      itemsAbove += tier.length;
+  for (const tier of TIERS) {
+    const groups = groupsByTier[tier];
+    const scores = tierScores(tier, groups.length);
+    let above = 0; // restarts for each tier
+    groups.forEach((group, k) => {
+      for (const id of group) out.push({ id, tier, rank_position: above + 1, score: scores[k] });
+      above += group.length;
     });
   }
   return out;
 }
 
+function groupsOf(items: RankedItem[]): Record<Tier, Group[]> {
+  const g = {} as Record<Tier, Group[]>;
+  for (const t of TIERS) g[t] = buildGroups(items, t);
+  return g;
+}
+
 /**
- * Place within the whole subcategory, for 「排第 N 名」.
- * = everything in better feeling groups + the item's position in its own group.
- * `all` = every item in that subcategory (including `item`).
+ * Place within the whole 細項, for 「排第 N 名」:
+ * everything in better tiers + the place's position inside its own tier.
  */
 export function overallRank(item: RankedItem, all: RankedItem[]): number {
-  const better = FEELINGS.slice(0, FEELINGS.indexOf(item.feeling));
-  return all.filter((o) => better.includes(o.feeling)).length + item.rank_position;
+  const better = TIERS.slice(0, TIERS.indexOf(item.tier));
+  return all.filter((o) => better.includes(o.tier)).length + item.rank_position;
 }
 
-/** Sort best → worst across the whole subcategory. */
+/** Sort best → worst across the whole 細項. */
 export function compareRank(a: RankedItem, b: RankedItem): number {
-  return FEELINGS.indexOf(a.feeling) - FEELINGS.indexOf(b.feeling) || a.rank_position - b.rank_position;
+  return TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.rank_position - b.rank_position;
 }
 
 /**
- * Final positions and scores for the whole subcategory after adding the new item.
- * `items` must NOT include the new item.
+ * Final positions and scores for the whole 細項 after adding the new place.
+ * `items` must NOT include the new place.
  */
-export function placeNewItem(
-  items: RankedItem[],
-  newId: string,
-  feeling: Feeling,
-  placement: Placement,
-): RankUpdate[] {
-  const tiersByFeeling = {} as Record<Feeling, Tier[]>;
-  for (const f of FEELINGS) tiersByFeeling[f] = buildTiers(items, f);
-
-  const tiers = tiersByFeeling[feeling].map((t) => [...t]);
-  if (placement.kind === "tie") {
-    tiers[placement.index].push(newId);
-  } else {
-    tiers.splice(placement.index, 0, [newId]);
-  }
-  tiersByFeeling[feeling] = tiers;
-  return layout(tiersByFeeling);
+export function placeNewItem(items: RankedItem[], newId: string, tier: Tier, placement: Placement): RankUpdate[] {
+  const groupsByTier = groupsOf(items);
+  const groups = groupsByTier[tier].map((g) => [...g]);
+  if (placement.kind === "tie") groups[placement.index].push(newId);
+  else groups.splice(placement.index, 0, [newId]);
+  groupsByTier[tier] = groups;
+  return layout(groupsByTier);
 }
 
-/** Recompute positions and scores without changing order (e.g. after removing an item). */
+/** Recompute positions and scores without changing order (e.g. after a place moves away). */
 export function recompute(items: RankedItem[]): RankUpdate[] {
-  const tiersByFeeling = {} as Record<Feeling, Tier[]>;
-  for (const f of FEELINGS) tiersByFeeling[f] = buildTiers(items, f);
-  return layout(tiersByFeeling);
+  return layout(groupsOf(items));
 }

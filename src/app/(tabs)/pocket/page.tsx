@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { SavedList, useSavedPlaces } from "@/components/ProfileExtras";
 import ShareListSheet from "@/components/ShareListSheet";
-import { Card, Chip, ScoreRing } from "@/components/ui";
+import { TierBadge } from "@/components/TierBadge";
+import { Card, Chip } from "@/components/ui";
 import {
   RANKING_COLUMNS,
   loadCategories,
@@ -124,7 +125,6 @@ function WentList({ rankings, categories }: { rankings: Ranking[]; categories: C
     <Card className="px-5">
       <ul>
         {sorted.map((r) => {
-          const cat = catOf(r.subcategory_id);
           const noLocation = r.place.lat === null;
           return (
             <li key={r.id} className="border-b border-divider last:border-0">
@@ -141,7 +141,7 @@ function WentList({ rankings, categories }: { rankings: Ranking[]; categories: C
                   </p>
                   {noLocation && <p className="mt-1 text-xs font-bold text-accent">還沒有位置 · 設定</p>}
                 </div>
-                <ScoreRing score={r.score} color={cat?.color_ring ?? "#5C6270"} size={44} />
+                <TierBadge tier={r.tier} size={44} />
               </Link>
             </li>
           );
@@ -169,7 +169,7 @@ function RankView({ rankings, categories }: { rankings: Ranking[]; categories: C
   const subName = (id: number) =>
     categories.flatMap((c) => c.subcategories).find((s) => s.id === id)?.name ?? "";
 
-  // Category view: all 細項 mixed, sorted by score. 細項 view: in your ranked order.
+  // Category view: all 細項 mixed, by hidden score (S first). 細項 view: in your ranked order.
   const rows = useMemo(() => {
     const inCat = rankings.filter((l) => subToCat.get(l.subcategory_id) === catId);
     if (subId) {
@@ -259,7 +259,7 @@ function RankView({ rankings, categories }: { rankings: Ranking[]; categories: C
                       {[log.place.area, subName(log.subcategory_id)].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  <ScoreRing score={log.score} color={category.color_ring} size={44} />
+                  <TierBadge tier={log.tier} size={44} />
                 </Link>
               </li>
             ))}

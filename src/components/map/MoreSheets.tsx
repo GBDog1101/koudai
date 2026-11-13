@@ -3,6 +3,7 @@
 // Smaller sheets on the map: 又去了一次, 你在這裡嗎?, new custom place, and filters.
 import { useEffect, useState } from "react";
 import Sheet from "@/components/Sheet";
+import { useTierPack } from "@/components/TierBadge";
 import VisitDetailsForm from "@/components/map/VisitDetailsForm";
 import { Button, Chip } from "@/components/ui";
 import type { Category } from "@/lib/data";
@@ -10,7 +11,9 @@ import { loadVisit, type Visit } from "@/lib/details";
 import { searchPlaces, type LatLng, type MapController, type MapPoi } from "@/lib/map";
 import type { MapLog } from "@/lib/mapData";
 import { targetFromPoi, targetFromSearch, type PlaceTarget } from "@/lib/placeTarget";
+import { TIER_RANGES } from "@/lib/ranking";
 import { createClient } from "@/lib/supabase/client";
+import { TIER_PACKS, type Tier } from "@/lib/tiers";
 
 const todayTW = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 const yesterdayTW = () => new Date(Date.now() + 8 * 3600 * 1000 - 86400 * 1000).toISOString().slice(0, 10);
@@ -270,10 +273,12 @@ export interface MapFilters {
 
 export const NO_FILTERS: MapFilters = { minScore: null, showPois: true, conditions: [] };
 
-const SCORE_OPTIONS: { label: string; value: number | null }[] = [
-  { label: "不限", value: null },
-  { label: "8.0 以上", value: 8 },
-  { label: "8.5 以上", value: 8.5 },
+// Filtering by tier uses the hidden score: each tier starts at its range's bottom.
+const TIER_OPTIONS: { tier: Tier | null; orBetter: boolean }[] = [
+  { tier: null, orBetter: false },
+  { tier: "S", orBetter: false },
+  { tier: "A", orBetter: true },
+  { tier: "B", orBetter: true },
 ];
 
 /** Filter sheet. (More 條件 such as 有插座 / 不限時 arrive with place details in v2 Phase 3.) */
@@ -289,6 +294,7 @@ export function FilterSheet({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
+  const labels = TIER_PACKS[useTierPack()].labels;
   return (
     <Sheet label="篩選" onClose={onClose} dim>
       <h2 className="font-serif text-xl font-bold">篩選</h2>
@@ -314,17 +320,20 @@ export function FilterSheet({
       {draft.conditions.length > 0 && (
         <p className="mt-2 text-xs text-muted">條件只看記錄過的地方(你和朋友標記的)。</p>
       )}
-      <p className="section-label mb-3 mt-5">我的分數</p>
+      <p className="section-label mb-3 mt-5">我的評級</p>
       <div className="flex flex-wrap gap-2">
-        {SCORE_OPTIONS.map((o) => (
-          <Chip
-            key={o.label}
-            selected={draft.minScore === o.value}
-            onClick={() => setDraft({ ...draft, minScore: o.value })}
-          >
-            {o.label}
-          </Chip>
-        ))}
+        {TIER_OPTIONS.map((o) => {
+          const value = o.tier ? TIER_RANGES[o.tier].bottom : null;
+          return (
+            <Chip
+              key={o.tier ?? "all"}
+              selected={draft.minScore === value}
+              onClick={() => setDraft({ ...draft, minScore: value })}
+            >
+              {o.tier ? `${labels[o.tier]}${o.orBetter ? " 以上" : ""}` : "不限"}
+            </Chip>
+          );
+        })}
       </div>
       <p className="section-label mb-3 mt-5">顯示</p>
       <button

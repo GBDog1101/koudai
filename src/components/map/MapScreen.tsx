@@ -15,6 +15,7 @@ import {
 } from "@/components/map/MoreSheets";
 import PlaceCard from "@/components/map/PlaceCard";
 import { dismissSheet } from "@/components/Sheet";
+import { useTierPack } from "@/components/TierBadge";
 import { Button, Card, Chip } from "@/components/ui";
 import { loadCategories, type Category } from "@/lib/data";
 import { loadPlaceFacts, loadReference, type PlaceFacts, type Visit } from "@/lib/details";
@@ -36,6 +37,7 @@ import {
 } from "@/lib/placeTarget";
 import { loadSavedPlaceIds, setSaved } from "@/lib/saves";
 import { createClient } from "@/lib/supabase/client";
+import { TIER_COLORS, TIER_PACKS } from "@/lib/tiers";
 
 const KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY;
 const TAIPEI: LatLng = { lat: 25.04, lng: 121.5654 };
@@ -275,6 +277,7 @@ export default function MapScreen() {
   );
   const visible = useMemo(() => pinsFor(filters), [pinsFor, filters]);
 
+  const tierPack = useTierPack();
   useEffect(() => {
     if (!map) return;
     map.setPins(
@@ -287,7 +290,7 @@ export default function MapScreen() {
             lat: r.place.lat!,
             lng: r.place.lng!,
             name: r.place.name,
-            score: r.score,
+            badge: { text: TIER_PACKS[tierPack].labels[r.tier], ...TIER_COLORS[r.tier] },
             area: r.place.area,
             categoryId: cat.id,
             categoryName: cat.name,
@@ -297,7 +300,7 @@ export default function MapScreen() {
         ];
       }),
     );
-  }, [map, visible, lookup]);
+  }, [map, visible, lookup, tierPack]);
 
   useEffect(() => {
     map?.setPoiFilter({
@@ -515,7 +518,7 @@ export default function MapScreen() {
                     className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left"
                   >
                     <span className="truncate font-medium">{r.place.name}</span>
-                    <span className="shrink-0 text-xs text-muted">我的 · {r.score.toFixed(1)}</span>
+                    <span className="shrink-0 text-xs text-muted">我的 · {TIER_PACKS[tierPack].labels[r.tier]}</span>
                   </button>
                 </li>
               ))}

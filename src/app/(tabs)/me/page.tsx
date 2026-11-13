@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SharingCard } from "@/components/ProfileExtras";
+import { TierPackPicker } from "@/components/TierBadge";
 import { Button, Card } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 
@@ -97,6 +98,7 @@ export default function ProfilePage() {
         <span className="text-muted">→</span>
       </Link>
       <SharingCard userId={userId} />
+      <TierPackPicker />
       <Button variant="secondary" className="mt-6 w-full" onClick={signOut}>
         登出
       </Button>

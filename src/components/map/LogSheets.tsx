@@ -3,32 +3,36 @@
 import { useEffect, useMemo, useState } from "react";
 import Sheet from "@/components/Sheet";
 import VisitDetailsForm from "@/components/map/VisitDetailsForm";
-import { Button, Chip, ScoreRing } from "@/components/ui";
-import { FEELING_LABELS, newId, type Category } from "@/lib/data";
+import { TierBadge, useTierPack } from "@/components/TierBadge";
+import { Button, Chip } from "@/components/ui";
+import { newId, type Category } from "@/lib/data";
 import { loadVisit, type Visit } from "@/lib/details";
 import type { MapLog } from "@/lib/mapData";
 import { guessSubcategory, saveTarget, type PlaceTarget } from "@/lib/placeTarget";
 import {
-  FEELINGS,
+  TIERS,
   answer,
+  buildGroups,
   currentComparison,
   overallRank,
+  placeAtBottom,
   placeNewItem,
   progress,
   recompute,
   startSession,
   type Choice,
-  type Feeling,
   type RankUpdate,
   type Session,
+  type Tier,
 } from "@/lib/ranking";
 import { createClient } from "@/lib/supabase/client";
+import { TIER_COLORS, TIER_HINTS, TIER_PACKS, tierPhrase } from "@/lib/tiers";
 
 type Visibility = "private" | "friends";
 const VISIBILITY_KEY = "koudai_visibility";
 
 /**
- * 記錄 → 比較 → 完成, as sheets over the map.
+ * 記錄 (pick a tier) → optional 比較 (sort inside the tier) → 完成, as sheets over the map.
  * `existing` = re-ranking a place you already ranked (「重新排名」): no new visit is added.
  */
 export default function LogSheets({
@@ -61,7 +65,9 @@ export default function LogSheets({
   const [subId, setSubId] = useState<number | null>(
     existing?.subcategory_id ?? (startCategory ? guessSubcategory(startCategory, target) : null),
   );
-  const [feeling, setFeeling] = useState<Feeling | null>(existing?.feeling ?? null);
+  const [tier, setTier] = useState<Tier | null>(existing?.tier ?? null);
+  const pack = useTierPack();
+  const labels = TIER_PACKS[pack].labels;
   const [visibility, setVisibility] = useState<Visibility>(existing?.visibility ?? "private");
 
   // Compare
@@ -86,14 +92,30 @@ export default function LogSheets({
   const category = categories.find((c) => c.id === categoryId) ?? null;
   const sub = category?.subcategories.find((s) => s.id === subId) ?? null;
 
-  // Will this need comparisons? (Only if the same 細項 + feeling already has places.)
-  const needsCompare =
-    !!subId &&
-    !!feeling &&
-    myRankings.some((r) => r.subcategory_id === subId && r.feeling === feeling && r.place.id !== placeId);
+  // Other places in the same 細項 + tier: only then can the new one be sorted among them.
+  const sameTier =
+    subId && tier
+      ? myRankings.filter((r) => r.subcategory_id === subId && r.tier === tier && r.place.id !== placeId).length
+      : 0;
 
-  async function next() {
-    if (!subId || !feeling) return;
+  /**
+   * Quick save: a new place goes to the bottom of its tier.
+   * Re-ranking without changing 細項 or tier keeps the place where it was.
+   */
+  function quickPlacement(s: Session, list: MapLog[]): Session {
+    if (s.placement) return s;
+    if (existing && existing.subcategory_id === subId && existing.tier === s.tier) {
+      const index = buildGroups(list, s.tier).filter((g) => {
+        const pos = list.find((r) => r.id === g[0])!.rank_position;
+        return pos < existing.rank_position;
+      }).length;
+      return { ...s, placement: { kind: "insert", index } };
+    }
+    return placeAtBottom(s);
+  }
+
+  async function next(sort: boolean) {
+    if (!subId || !tier) return;
     setBusy(true);
     setError("");
     try {
@@ -101,8 +123,8 @@ export default function LogSheets({
       setPlaceId(pid);
       const list = myRankings.filter((r) => r.subcategory_id === subId && r.place.id !== pid);
       setOthers(list);
-      const s = startSession(list, feeling);
-      if (s.placement) await save(s, pid, list);
+      const s = startSession(list, tier);
+      if (!sort || s.placement) await save(quickPlacement(s, list), pid, list);
       else {
         setSession(s);
         setStep("compare");
@@ -133,7 +155,7 @@ export default function LogSheets({
   async function save(s: Session, pid: string, list: MapLog[]) {
     const supabase = createClient();
     const rankingId = existing?.id ?? newId();
-    const subRanks = placeNewItem(list, rankingId, s.feeling, s.placement!);
+    const subRanks = placeNewItem(list, rankingId, s.tier, s.placement!);
     let ranks = subRanks;
 
     // Moved to a different 細項? Close the gap in the old one.
@@ -146,7 +168,7 @@ export default function LogSheets({
 
     // Saves the ranking, every changed position/score and (for a new log) this visit, in one step.
     const { data, error } = await supabase.rpc("save_ranking", {
-      p_ranking: { id: rankingId, place_id: pid, subcategory_id: subId, feeling: s.feeling, visibility },
+      p_ranking: { id: rankingId, place_id: pid, subcategory_id: subId, tier: s.tier, visibility },
       p_ranks: ranks.map(({ id, rank_position, score }) => ({ id, rank_position, score })),
       p_visit: existing ? null : {},
     });
@@ -175,7 +197,7 @@ export default function LogSheets({
     return (
       <Sheet label="比較排名" onClose={() => onClose(null)}>
         <p className="section-label text-center">
-          {sub.name} · {current} / {total}
+          {sub.name} · {labels[session.tier]} · {current} / {total}
         </p>
         <h2 className="mt-3 text-center font-serif text-2xl font-bold">你比較喜歡哪一個?</h2>
         <div className="mt-6 flex flex-col gap-3">
@@ -203,7 +225,7 @@ export default function LogSheets({
                 <p className="truncate font-serif text-xl font-bold">{other.place.name}</p>
                 {other.place.area && <p className="text-sm text-muted">{other.place.area}</p>}
               </div>
-              <ScoreRing score={other.score} color={category.color_ring} />
+              <TierBadge tier={other.tier} size={44} />
             </button>
           )}
         </div>
@@ -224,10 +246,12 @@ export default function LogSheets({
     return (
       <Sheet label="完成" onClose={() => onClose(placeId)}>
         <div className="flex flex-col items-center text-center">
-          <ScoreRing score={result.score} color={category.color_ring} size={96} />
+          <div className="stamp-in">
+            <TierBadge tier={result.tier} size={96} />
+          </div>
           <h2 className="mt-4 font-serif text-2xl font-bold">{target.name} 已收進口袋</h2>
           <p className="mt-1 text-muted">
-            在你的『{sub.name}』裡排第 {rank} 名
+            {tierPhrase(result.tier, pack)} · 在你的『{sub.name}』裡排第 {rank} 名
           </p>
         </div>
         {visit ? (
@@ -288,13 +312,32 @@ export default function LogSheets({
         </>
       )}
 
-      <p className="section-label mb-3 mt-5">整體感覺</p>
-      <div className="flex gap-2">
-        {FEELINGS.map((f) => (
-          <Chip key={f} selected={f === feeling} onClick={() => setFeeling(f)}>
-            {FEELING_LABELS[f]}
-          </Chip>
-        ))}
+      <p className="section-label mb-3 mt-5">評級</p>
+      <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="評級">
+        {TIERS.map((t) => {
+          const on = t === tier;
+          const c = TIER_COLORS[t];
+          return (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setTier(t)}
+              className="flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1 transition-transform active:scale-95"
+              style={{
+                background: on ? c.bg : "var(--color-surface)",
+                borderColor: on ? c.border : "var(--color-hairline)",
+                color: on ? c.fg : "var(--color-ink)",
+              }}
+            >
+              <span className={`font-serif font-bold leading-tight ${labels[t].length > 1 ? "text-sm" : "text-2xl"}`}>
+                {labels[t]}
+              </span>
+              <span className="text-[11px] leading-tight opacity-80">{TIER_HINTS[t]}</span>
+            </button>
+          );
+        })}
       </div>
 
       <button
@@ -323,10 +366,20 @@ export default function LogSheets({
         </span>
       </button>
 
-      <Button className="mt-5 w-full" disabled={!subId || !feeling || busy} onClick={next}>
-        {busy ? "處理中…" : needsCompare ? "下一步:比較排名" : "完成記錄"}
+      <Button className="mt-5 w-full" disabled={!subId || !tier || busy} onClick={() => next(false)}>
+        {busy ? "處理中…" : "完成記錄"}
       </Button>
-      <p className="mt-2 text-center text-xs text-muted">排名完成後可以再補充照片、筆記等細節。</p>
+      {sameTier > 0 && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => next(true)}
+          className="mx-auto mt-2 block min-h-11 text-sm font-medium text-muted underline"
+        >
+          和同一層的 {sameTier} 個地方比一比,排出順序
+        </button>
+      )}
+      <p className="mt-2 text-center text-xs text-muted">記錄完成後可以再補充照片、筆記等細節。</p>
       {error && <p className="mt-2 text-sm text-accent">{error}</p>}
     </Sheet>
   );

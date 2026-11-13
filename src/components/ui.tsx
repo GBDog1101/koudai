@@ -1,30 +1,6 @@
 // Small shared building blocks that follow the design system.
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-export function ScoreRing({
-  score,
-  color,
-  size = 48,
-}: {
-  score: number | null;
-  color: string;
-  size?: number;
-}) {
-  return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-full bg-surface font-serif font-bold text-ink"
-      style={{
-        width: size,
-        height: size,
-        border: `${size > 60 ? 4 : 2.5}px solid ${color}`,
-        fontSize: size * 0.34,
-      }}
-    >
-      {score === null ? "–" : score.toFixed(1)}
-    </div>
-  );
-}
-
 export function Chip({
   selected,
   onClick,
