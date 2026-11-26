@@ -46,7 +46,22 @@ Supabase → **Authentication** → **URL Configuration**:
 
 (When we put the app online in Phase 4, we'll add the real address here too.)
 
-## Step 5 — Start the app and log in with email
+## Step 5 — Google login · ~15 min
+
+口袋 only uses Google login (no email links), so this step is required.
+
+1. Go to **https://console.cloud.google.com** → create a project called `koudai`.
+2. **Google Auth Platform** (older name: **APIs & Services → OAuth consent screen**): choose **External**, fill in the app name `口袋` and the support email. While the app is in **Testing**, only people you add under **Audience → Test users** can log in. Press **Publish app** to let anyone with a Google account in.
+3. **Clients → Create client** (older: **Credentials → Create credentials → OAuth client ID**) → type **Web application**.
+   - **Authorized redirect URIs** → add: `https://YOUR-PROJECT-ID.supabase.co/auth/v1/callback`
+     (Copy the exact address from Supabase → Authentication → Sign In / Providers → Google, which shows it.)
+4. Copy the **Client ID** and **Client secret**.
+5. Supabase → **Authentication → Sign In / Providers → Google** → turn on, paste both, **Save**.
+
+For publishing, Google also asks for a home page, privacy policy and terms link:
+`https://koudai-zeta.vercel.app`, `/privacy` and `/terms`, with `koudai-zeta.vercel.app` as an authorized domain.
+
+## Step 6 — Start the app and log in
 
 In the terminal, inside this folder:
 
@@ -54,23 +69,12 @@ In the terminal, inside this folder:
 npm run dev
 ```
 
-Open **http://localhost:3000**, type your email, click **寄登入連結給我**, and open the link from the email **in the same browser**.
+Open **http://localhost:3000** and press **使用 Google 登入**.
 
-Note: Supabase's built-in email sender only allows a few emails per hour. If the email doesn't arrive, wait and try again later.
+Note: inside LINE, Instagram, Facebook or Threads, Google refuses to log in. The login page notices this
+and asks people to open the page in Safari or Chrome instead.
 
 ---
-
-## Optional now: Google login · ~15 min
-
-Email login is enough to test Phase 1. Do this when you're ready.
-
-1. Go to **https://console.cloud.google.com** → create a project called `koudai`.
-2. **APIs & Services → OAuth consent screen** (may be called **Google Auth Platform**): choose **External**, fill in the app name `口袋` and your email. Add yourself as a **test user**.
-3. **Credentials → Create credentials → OAuth client ID** → type **Web application**.
-   - **Authorized redirect URIs** → add: `https://YOUR-PROJECT-ID.supabase.co/auth/v1/callback`
-     (Copy the exact address from Supabase → Authentication → Sign In / Providers → Google, which shows it.)
-4. Copy the **Client ID** and **Client secret**.
-5. Supabase → **Authentication → Sign In / Providers → Google** → turn on, paste both, **Save**.
 
 ## Optional now: MapTiler place search · ~3 min
 
@@ -90,7 +94,7 @@ names + coordinates (SPEC.md asks for this check).
 
 ## Phase 1 test checklist
 
-- [ ] Log in with email
+- [ ] Log in with Google
 - [ ] 我的檔案 (top right of 動態): change your display name and handle
 - [ ] Log **10 places** — try a few in the same subcategory (e.g. 4 ramen shops) so you get asked to compare
 - [ ] Use 喜歡 / 還可以 / 不太行 on different places

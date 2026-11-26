@@ -1,14 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Card } from "@/components/ui";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
+// Google is the only way in. Google refuses to sign in inside apps' built-in browsers
+// (LINE, Instagram, Facebook, Threads…), so there we ask people to open Safari/Chrome instead.
+type InApp = "line" | "other" | null;
+
+function detectInApp(ua: string): InApp {
+  if (/\bLine\//i.test(ua)) return "line";
+  if (/Instagram|FBAN|FBAV|FB_IAB|Barcelona|Threads|MicroMessenger/i.test(ua)) return "other";
+  return null;
+}
+
+/** Only paths on our own site, e.g. /invite/abc — never another website. */
+function safeNext(value: string | null): string | null {
+  return value && /^\/(?![/\\])/.test(value) ? value : null;
+}
+
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [inApp, setInApp] = useState<InApp>(null);
+  const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  // Read the browser and the address after the page loads (they don't exist on the server).
+  useEffect(() => {
+    setInApp(detectInApp(navigator.userAgent));
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error")) setFailed(true);
+    // The page they were trying to open travels in the address, so it survives
+    // switching from LINE to Safari. The login callback reads it from this cookie.
+    const next = safeNext(params.get("next"));
+    if (next) {
+      document.cookie = `koudai_next=${encodeURIComponent(next)}; path=/; max-age=1800; samesite=lax`;
+    }
+  }, []);
 
   if (!isSupabaseConfigured) {
     return (
@@ -23,35 +52,31 @@ export default function LoginPage() {
     );
   }
 
-  const redirectTo = () => `${window.location.origin}/auth/callback`;
-
   async function signInWithGoogle() {
+    setFailed(false);
+    setMessage("");
     const { error } = await createClient().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: redirectTo() },
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
-    if (error) {
-      setStatus("error");
-      setMessage("Google 登入失敗:" + error.message);
-    }
+    if (error) setMessage("Google 登入失敗:" + error.message);
   }
 
-  async function sendMagicLink(e: React.FormEvent) {
-    e.preventDefault();
-    setStatus("sending");
-    const { error } = await createClient().auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: redirectTo() },
-    });
-    if (error) {
-      setStatus("error");
-      setMessage(
-        /rate limit/i.test(error.message)
-          ? "登入信寄太多次了,請稍等一小時左右再試,或改用 Google 登入。"
-          : "寄信失敗:" + error.message,
-      );
-    } else {
-      setStatus("sent");
+  function openInBrowser() {
+    // LINE opens the page in the phone's normal browser when this is in the address.
+    const url = new URL(window.location.href);
+    url.searchParams.set("openExternalBrowser", "1");
+    window.location.href = url.toString();
+  }
+
+  async function copyLink() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("openExternalBrowser");
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setCopied(true);
+    } catch {
+      window.prompt("複製這個連結,貼到 Safari 或 Chrome:", url.toString());
     }
   }
 
@@ -61,38 +86,32 @@ export default function LoginPage() {
       <p className="mt-2 text-muted">不看陌生人的星星,看朋友的排名</p>
 
       <Card className="mt-10 p-6">
-        <Button variant="secondary" className="w-full" onClick={signInWithGoogle}>
-          使用 Google 登入
-        </Button>
-
-        <div className="my-6 flex items-center gap-3 text-xs text-muted">
-          <span className="h-px flex-1 bg-divider" />或<span className="h-px flex-1 bg-divider" />
-        </div>
-
-        {status === "sent" ? (
-          <p className="text-sm">
-            登入連結已寄到 <b>{email}</b>。請在<b>同一個瀏覽器</b>打開信中的連結。
-          </p>
+        {inApp ? (
+          <>
+            <p className="font-serif text-lg font-bold">請用 Safari 或 Chrome 打開</p>
+            <p className="mt-2 text-sm text-muted">
+              Google 不允許在{inApp === "line" ? " LINE " : " App "}內建的瀏覽器登入。
+              {inApp === "line"
+                ? "按下面的按鈕,會用手機的瀏覽器打開這一頁。"
+                : "點右上角的「⋯」選「用瀏覽器開啟」,或複製連結貼到 Safari / Chrome。"}
+            </p>
+            {inApp === "line" ? (
+              <Button className="mt-5 w-full" onClick={openInBrowser}>
+                用瀏覽器打開
+              </Button>
+            ) : (
+              <Button className="mt-5 w-full" onClick={copyLink}>
+                {copied ? "已複製,貼到 Safari 或 Chrome" : "複製連結"}
+              </Button>
+            )}
+          </>
         ) : (
-          <form onSubmit={sendMagicLink} className="flex flex-col gap-3">
-            <label htmlFor="email" className="section-label">
-              EMAIL
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="min-h-12 rounded-full border border-hairline bg-surface px-5 outline-none focus:border-ink"
-            />
-            <Button type="submit" disabled={status === "sending"}>
-              {status === "sending" ? "寄送中…" : "寄登入連結給我"}
-            </Button>
-          </form>
+          <Button className="w-full" onClick={signInWithGoogle}>
+            使用 Google 登入
+          </Button>
         )}
-        {status === "error" && <p className="mt-3 text-sm text-accent">{message}</p>}
+        {failed && !message && <p className="mt-3 text-sm text-accent">登入沒有完成,請再試一次。</p>}
+        {message && <p className="mt-3 text-sm text-accent">{message}</p>}
       </Card>
       <p className="mt-6 px-2 text-center text-xs leading-5 text-muted">
         登入即表示你同意口袋的

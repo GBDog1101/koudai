@@ -34,8 +34,11 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user && !isPublic) {
-    const redirect = NextResponse.redirect(new URL("/login", request.url));
     // Remember where they were going (e.g. a friend's invite link) so login can send them back.
+    // It goes in the address too (?next=), because switching from LINE's browser to Safari loses cookies.
+    const login = new URL("/login", request.url);
+    if (pathname !== "/") login.searchParams.set("next", pathname + search);
+    const redirect = NextResponse.redirect(login);
     if (pathname !== "/") {
       redirect.cookies.set("koudai_next", pathname + search, { path: "/", maxAge: 60 * 30, sameSite: "lax" });
     }

@@ -15,7 +15,7 @@ The owner is a beginner programmer. **Build one phase at a time**, explain each 
 ## 1. Tech stack
 
 - **Next.js** (App Router) + **TypeScript** + **Tailwind CSS**
-- **Supabase**: Postgres, Auth (Google + email magic link), Storage (photos), Row Level Security
+- **Supabase**: Postgres, Auth (Google only — no email links), Storage (photos), Row Level Security
 - **Apple MapKit JS** for the map, place search and place details
   - Requires the Apple Developer Program (US$99/year). The owner must enroll, then create a Maps ID and a MapKit JS private key; walk them through it.
   - Free usage (as published): 250,000 map views and 25,000 service calls per day per membership. Track usage in the MapKit JS Dashboard. Cache searches on the client where allowed.
