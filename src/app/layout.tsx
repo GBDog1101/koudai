@@ -19,6 +19,8 @@ const notoSerif = Noto_Serif_TC({
 export const metadata: Metadata = {
   title: "口袋",
   description: "不看陌生人的星星,看朋友的排名",
+  // Google Search Console ownership proof (needed for Google sign-in branding). Not a secret.
+  verification: { google: "D3F7eeWx-1FQMEARDLLjt6sJsGHiHNKCFZtAVevktEA" },
 };
 
 export const viewport: Viewport = {
