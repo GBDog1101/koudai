@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button, Card } from "@/components/ui";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -93,6 +94,17 @@ export default function LoginPage() {
         )}
         {status === "error" && <p className="mt-3 text-sm text-accent">{message}</p>}
       </Card>
+      <p className="mt-6 px-2 text-center text-xs leading-5 text-muted">
+        登入即表示你同意口袋的
+        <Link href="/terms" className="underline">
+          服務條款
+        </Link>
+        和
+        <Link href="/privacy" className="underline">
+          隱私權政策
+        </Link>
+        。
+      </p>
     </main>
   );
 }

@@ -102,6 +102,14 @@ export default function ProfilePage() {
       <Button variant="secondary" className="mt-6 w-full" onClick={signOut}>
         登出
       </Button>
+      <p className="mt-6 flex justify-center gap-4 text-xs text-muted">
+        <Link href="/privacy" className="underline">
+          隱私權政策
+        </Link>
+        <Link href="/terms" className="underline">
+          服務條款
+        </Link>
+      </p>
     </div>
   );
 }

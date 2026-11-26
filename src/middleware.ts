@@ -8,8 +8,8 @@ export async function middleware(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const { pathname, search } = request.nextUrl;
   // Pages anyone can open without logging in. /share = read-only shared lists.
-  // /share = shared ranking lists, /l/ = shared 清單
-  const isPublic = ["/login", "/auth", "/share", "/l/"].some((p) => pathname.startsWith(p));
+  // /share = shared ranking lists, /l/ = shared 清單, /privacy and /terms = policy pages
+  const isPublic = ["/login", "/auth", "/share", "/l/", "/privacy", "/terms"].some((p) => pathname.startsWith(p));
 
   if (!url || !key) {
     // Supabase keys not set yet — show the login page, which explains what to do.
