@@ -21,15 +21,22 @@ interface Row {
   note: string | null;
 }
 
+function anonClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+}
+
 async function loadList(id: string): Promise<Row[] | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  );
-  const { data, error } = await supabase.rpc("get_shared_list", { p_id: id });
+  const { data, error } = await anonClient().rpc("get_shared_list", { p_id: id });
   if (error) return null;
   return (data as Row[]).map((r) => ({ ...r, score: Number(r.score) }));
+}
+
+/** Owner's name if this link exists (it may have no 朋友可見 places yet), else null. */
+async function linkOwner(id: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data } = await anonClient().rpc("shared_list_owner", { p_id: id });
+  return typeof data === "string" ? data : null;
 }
 
 function titleFor(rows: Row[], single: boolean) {
@@ -47,14 +54,25 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function SharedListPage({ params }: { params: Promise<{ id: string }> }) {
-  const rows = await loadList((await params).id);
+  const id = (await params).id;
+  const rows = await loadList(id);
 
   if (!rows || rows.length === 0) {
+    const owner = rows ? await linkOwner(id) : null;
     return (
       <main className="px-4 pt-16">
         <Card className="p-6 text-center">
-          <p className="font-serif text-lg font-bold">這份清單不存在</p>
-          <p className="mt-2 text-sm text-muted">可能已經停止分享,或連結不完整。</p>
+          {owner ? (
+            <>
+              <p className="font-serif text-lg font-bold">{owner} 的清單目前沒有公開的地方</p>
+              <p className="mt-2 text-sm text-muted">等對方把地方設成朋友可見,這裡就會出現。</p>
+            </>
+          ) : (
+            <>
+              <p className="font-serif text-lg font-bold">這份清單不存在</p>
+              <p className="mt-2 text-sm text-muted">可能已經停止分享,或連結不完整。</p>
+            </>
+          )}
         </Card>
       </main>
     );

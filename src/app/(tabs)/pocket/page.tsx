@@ -201,6 +201,8 @@ function RankView({ rankings, categories }: { rankings: Ranking[]; categories: C
           categoryId={category.id}
           subId={subId}
           title={subId ? subName(subId) : category.name}
+          friendsCount={rows.filter((r) => r.log.visibility === "friends").length}
+          privateCount={rows.filter((r) => r.log.visibility !== "friends").length}
           onClose={() => setSharing(false)}
         />
       )}
