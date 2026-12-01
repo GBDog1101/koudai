@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AccountCard } from "@/components/AccountCard";
 import { SharingCard } from "@/components/ProfileExtras";
 import { TierPackPicker } from "@/components/TierBadge";
 import { Button, Card } from "@/components/ui";
@@ -99,6 +100,7 @@ export default function ProfilePage() {
       </Link>
       <SharingCard userId={userId} />
       <TierPackPicker />
+      {userId && <AccountCard userId={userId} />}
       <Button variant="secondary" className="mt-6 w-full" onClick={signOut}>
         登出
       </Button>

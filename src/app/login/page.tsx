@@ -25,12 +25,14 @@ export default function LoginPage() {
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   // Read the browser and the address after the page loads (they don't exist on the server).
   useEffect(() => {
     setInApp(detectInApp(navigator.userAgent));
     const params = new URLSearchParams(window.location.search);
     if (params.get("error")) setFailed(true);
+    if (params.get("deleted")) setDeleted(true);
     // The page they were trying to open travels in the address, so it survives
     // switching from LINE to Safari. The login callback reads it from this cookie.
     const next = safeNext(params.get("next"));
@@ -85,6 +87,9 @@ export default function LoginPage() {
       <h1 className="font-serif text-4xl font-bold">口袋</h1>
       <p className="mt-2 text-muted">不看陌生人的星星,看朋友的排名</p>
 
+      {deleted && (
+        <p className="mt-6 rounded-2xl bg-surface px-4 py-3 text-sm">你的帳號和所有內容已經刪除。謝謝你用過口袋。</p>
+      )}
       <Card className="mt-10 p-6">
         {inApp ? (
           <>
