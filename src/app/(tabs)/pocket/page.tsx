@@ -278,6 +278,17 @@ function RankView({ rankings, categories }: { rankings: Ranking[]; categories: C
 }
 
 /** 清單: your lists, lists you co-edit, and friends' lists. */
+// FR-20: starting points for lists around real Taiwan situations. Tapping one only fills the box.
+const LIST_IDEAS = [
+  "下雨天躲雨咖啡廳",
+  "月底省錢清單",
+  "帶外地朋友不踩雷",
+  "約會口袋名單",
+  "深夜還開的店",
+  "一個人也自在",
+  "週末早午餐",
+];
+
 function ListsView({ lists, me }: { lists: ListSummary[]; me: string }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -299,6 +310,7 @@ function ListsView({ lists, me }: { lists: ListSummary[]; me: string }) {
   }
 
   const mine = lists.filter((l) => l.owner_id === me || l.editor_ids.includes(me));
+  const ideas = LIST_IDEAS.filter((idea) => !mine.some((l) => l.title.trim() === idea));
   const friends = lists.filter((l) => l.owner_id !== me && !l.editor_ids.includes(me));
 
   const Row = ({ l }: { l: ListSummary }) => (
@@ -338,6 +350,15 @@ function ListsView({ lists, me }: { lists: ListSummary[]; me: string }) {
             ＋ 建立新清單
           </button>
         </Card>
+        {ideas.length > 0 && (
+          <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
+            {ideas.map((idea) => (
+              <Chip key={idea} selected={title === idea} onClick={() => setTitle(idea)}>
+                {idea}
+              </Chip>
+            ))}
+          </div>
+        )}
         {failed && <p className="mt-2 px-2 text-sm text-red-700">沒有建立成功,請再試一次。</p>}
       </form>
 
