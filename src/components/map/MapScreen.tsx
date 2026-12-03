@@ -458,7 +458,7 @@ export default function MapScreen() {
   const cardFriend = cardTarget && friend && friend.place.id === cardTarget.id ? friend : null;
 
   return (
-    <div className="fixed left-1/2 top-0 bottom-[calc(57px+env(safe-area-inset-bottom))] w-full max-w-[430px] -translate-x-1/2 overflow-clip">
+    <div className="fixed left-1/2 top-[env(safe-area-inset-top)] bottom-[calc(65px+env(safe-area-inset-bottom))] w-full max-w-[430px] -translate-x-1/2 overflow-clip">
       {/* MapLibre's CSS sets position on its own element, so it fills a wrapper instead. */}
       <div className="absolute inset-0">
         <div ref={containerRef} className="h-full w-full" />

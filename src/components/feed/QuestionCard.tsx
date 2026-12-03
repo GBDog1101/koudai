@@ -161,7 +161,7 @@ function AnswerSheet({
   });
 
   return (
-    <div className="fixed left-1/2 top-0 bottom-[calc(57px+env(safe-area-inset-bottom))] z-40 w-full max-w-[430px] -translate-x-1/2">
+    <div className="fixed left-1/2 top-[env(safe-area-inset-top)] bottom-[calc(65px+env(safe-area-inset-bottom))] z-40 w-full max-w-[430px] -translate-x-1/2">
       <Sheet label="推薦一個地方" onClose={onClose} dim>
         <p className="text-sm text-muted">回答</p>
         <h2 className="font-serif text-xl font-bold">{question.body}</h2>

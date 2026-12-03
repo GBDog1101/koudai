@@ -29,6 +29,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Lets iPhone report the size of the swipe-up bar (env(safe-area-inset-bottom)),
+  // so the bottom row can sit above it instead of on it.
+  viewportFit: "cover",
   themeColor: "#F5F6F2",
 };
 
