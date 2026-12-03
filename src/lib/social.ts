@@ -205,6 +205,19 @@ export async function confirmTag(supabase: SupabaseClient, visitId: string, me: 
     .eq("companion_user_id", me);
 }
 
+/** L2: take yourself off a friend's visit. The database only lets you delete your own tag. */
+export async function removeMyTag(supabase: SupabaseClient, visitId: string, me: string) {
+  // .select() returns the rows actually deleted: zero means the database said no, not "done".
+  const { data, error } = await supabase
+    .from("visit_companions")
+    .delete()
+    .eq("visit_id", visitId)
+    .eq("companion_user_id", me)
+    .select("visit_id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("tag not removed");
+}
+
 export type Activity =
   | { kind: "tag"; at: string; tag: CompanionTag }
   | { kind: "comment"; at: string; who: string; body: string; place: string; placeId: string }

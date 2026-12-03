@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Avatar from "@/components/Avatar";
+import { RemoveTagSheet } from "@/components/RemoveTagSheet";
 import { MustSkipLines } from "@/components/MustSkip";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { TierBadge, useTierPack } from "@/components/TierBadge";
@@ -50,6 +51,10 @@ export default function VisitCard({
   const name = (id: string) => (id === me ? "你" : people.get(id)?.display_name ?? "朋友");
 
   const [liked, setLiked] = useState(v.reactions.includes(me));
+  // L2: you can take your own name off a friend's visit.
+  const [companions, setCompanions] = useState(v.companion_ids);
+  const [removingTag, setRemovingTag] = useState(false);
+  const taggedMe = v.user_id !== me && companions.includes(me);
   const [likeCount, setLikeCount] = useState(v.reactions.length);
   const [commentCount, setCommentCount] = useState(v.comment_count);
   const [comments, setComments] = useState<Comment[] | null>(null);
@@ -103,12 +108,28 @@ export default function VisitCard({
         <Avatar name={name(v.user_id)} size={36} />
         <p className="min-w-0 flex-1 text-sm">
           <span className="font-bold">{name(v.user_id)}</span>
-          {v.companion_ids.length > 0 && (
-            <span className="text-muted"> 和 {v.companion_ids.map(name).join("、")}</span>
-          )}
+          {companions.length > 0 && <span className="text-muted"> 和 {companions.map(name).join("、")}</span>}
           <span className="text-muted"> · {timeAgo(v.created_at)}</span>
         </p>
       </div>
+      {taggedMe && (
+        <button onClick={() => setRemovingTag(true)} className="ml-12 min-h-9 text-xs text-muted underline">
+          移除我的標記
+        </button>
+      )}
+      {removingTag && (
+        <RemoveTagSheet
+          visitId={v.id}
+          me={me}
+          tagger={name(v.user_id)}
+          place={v.place.name}
+          onDone={() => {
+            setCompanions((c) => c.filter((id) => id !== me));
+            setRemovingTag(false);
+          }}
+          onClose={() => setRemovingTag(false)}
+        />
+      )}
 
       {/* Place */}
       <Link href={`/map?log=${v.rankingId}`} className="mt-4 flex items-center justify-between gap-3">

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { RemoveTagSheet } from "@/components/RemoveTagSheet";
 import { Card } from "@/components/ui";
 import { loadProfiles, timeAgo, type Profile } from "@/lib/friends";
-import { activitySeenAt, confirmTag, loadActivity, markActivitySeen, type Activity } from "@/lib/social";
+import { activitySeenAt, confirmTag, loadActivity, markActivitySeen, type Activity, type CompanionTag } from "@/lib/social";
 import { createClient } from "@/lib/supabase/client";
 
 // 通知: tags, comments and likes on your visits, answers to your questions.
@@ -13,6 +14,7 @@ export default function NotificationsPage() {
   const [me, setMe] = useState("");
   const [items, setItems] = useState<Activity[] | null>(null);
   const [people, setPeople] = useState<Map<string, Profile>>(new Map());
+  const [removing, setRemoving] = useState<CompanionTag | null>(null);
   const [seenBefore] = useState(() => (typeof window === "undefined" ? "" : activitySeenAt()));
 
   useEffect(() => {
@@ -35,6 +37,11 @@ export default function NotificationsPage() {
       all?.map((a) => (a.kind === "tag" && a.tag.visit_id === visitId ? { ...a, tag: { ...a.tag, confirmed: true } } : a)) ??
       null,
     );
+  }
+
+  function removed(visitId: string) {
+    setItems((all) => all?.filter((a) => !(a.kind === "tag" && a.tag.visit_id === visitId)) ?? null);
+    setRemoving(null);
   }
 
   const name = (id: string) => people.get(id)?.display_name ?? "朋友";
@@ -85,21 +92,46 @@ export default function NotificationsPage() {
                       {timeAgo(a.at)}
                       {isNew && <span className="ml-2 font-bold text-accent">新</span>}
                     </p>
-                    {a.kind === "tag" && !a.tag.confirmed && (
-                      <button
-                        onClick={() => confirm(a.tag.visit_id)}
-                        className="mt-2 min-h-10 rounded-full bg-ink px-4 text-sm font-bold text-white"
-                      >
-                        確認我也有去
-                      </button>
+                    {a.kind === "tag" && (
+                      <div className="mt-2 flex items-center gap-2">
+                        {a.tag.confirmed ? (
+                          <span className="text-xs text-muted">已確認</span>
+                        ) : (
+                          <button
+                            onClick={() => confirm(a.tag.visit_id)}
+                            className="min-h-10 rounded-full bg-ink px-4 text-sm font-bold text-white"
+                          >
+                            確認我也有去
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setRemoving(a.tag)}
+                          className={
+                            a.tag.confirmed
+                              ? "min-h-10 px-2 text-xs text-muted underline"
+                              : "min-h-10 rounded-full border border-hairline px-4 text-sm font-bold"
+                          }
+                        >
+                          移除標記
+                        </button>
+                      </div>
                     )}
-                    {a.kind === "tag" && a.tag.confirmed && <p className="mt-1 text-xs text-muted">已確認</p>}
                   </div>
                 </li>
               );
             })}
           </ul>
         </Card>
+      )}
+      {removing && (
+        <RemoveTagSheet
+          visitId={removing.visit_id}
+          me={me}
+          tagger={removing.tagger_name}
+          place={removing.place_name}
+          onDone={() => removed(removing.visit_id)}
+          onClose={() => setRemoving(null)}
+        />
       )}
     </div>
   );

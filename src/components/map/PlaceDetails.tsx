@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { MUST_LOOK, MustSkipLines, SKIP_LOOK } from "@/components/MustSkip";
+import { RemoveTagSheet } from "@/components/RemoveTagSheet";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import {
   loadPlaceSummary,
@@ -67,6 +68,7 @@ export function PlaceDetails({
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [labels, setLabels] = useState<Label[]>([]);
   const [viewer, setViewer] = useState<{ urls: string[]; start: number } | null>(null);
+  const [removingTag, setRemovingTag] = useState<Visit | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -84,10 +86,13 @@ export function PlaceDetails({
 
   const mine = visits.filter((v) => v.user_id === myUserId);
   const friends = visits.filter(
-    (v) => v.user_id !== myUserId && (v.public_note || v.photos.length || v.dishes.length || v.skips.length),
+    (v) =>
+      v.user_id !== myUserId &&
+      (v.public_note || v.photos.length || v.dishes.length || v.skips.length || v.companion_ids.includes(myUserId)),
   );
   const labelName = (id: number) => labels.find((l) => l.id === id)?.name;
   const name = (id: string) => people.get(id)?.display_name ?? "朋友";
+  const nameOrYou = (id: string) => (id === myUserId ? "你" : name(id));
 
   const Photos = ({ v }: { v: Visit }) => {
     if (!v.photos.length) return null;
@@ -205,8 +210,16 @@ export function PlaceDetails({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
                     <b>{name(v.user_id)}</b>
+                    {v.companion_ids.length > 0 && (
+                      <span className="text-muted"> 和 {v.companion_ids.map(nameOrYou).join("、")}</span>
+                    )}
                     <span className="text-muted"> · {v.visited_on.replaceAll("-", "/")}</span>
                   </p>
+                  {v.companion_ids.includes(myUserId) && (
+                    <button onClick={() => setRemovingTag(v)} className="min-h-9 text-xs text-muted underline">
+                      移除我的標記
+                    </button>
+                  )}
                   {v.public_note && <p className="text-sm">「{v.public_note}」</p>}
                   <MustSkipLines must={v.dishes} skip={v.skips} className="mt-1" />
                   <Photos v={v} />
@@ -217,6 +230,22 @@ export function PlaceDetails({
         </section>
       )}
 
+      {removingTag && (
+        <RemoveTagSheet
+          visitId={removingTag.id}
+          me={myUserId}
+          tagger={name(removingTag.user_id)}
+          place="這個地方"
+          onDone={() => {
+            const id = removingTag.id;
+            setVisits((all) =>
+              all?.map((x) => (x.id === id ? { ...x, companion_ids: x.companion_ids.filter((c) => c !== myUserId) } : x)) ?? null,
+            );
+            setRemovingTag(null);
+          }}
+          onClose={() => setRemovingTag(null)}
+        />
+      )}
       {viewer && <PhotoViewer urls={viewer.urls} start={viewer.start} onClose={() => setViewer(null)} />}
     </div>
   );
