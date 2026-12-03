@@ -10,7 +10,8 @@ export async function middleware(request: NextRequest) {
   // Pages anyone can open without logging in. /share = read-only shared lists.
   // /share = shared ranking lists, /l/ = shared 清單, /privacy and /terms = policy pages
   // /manifest.webmanifest = install info (icons are image files, already skipped by the matcher below)
-  const isPublic = ["/login", "/auth", "/share", "/l/", "/privacy", "/terms", "/manifest.webmanifest"].some((p) =>
+  // /opengraph-image = the logo picture shown under pasted links (link previews can't log in)
+  const isPublic = ["/login", "/auth", "/share", "/l/", "/privacy", "/terms", "/manifest.webmanifest", "/opengraph-image"].some((p) =>
     pathname.startsWith(p),
   );
 

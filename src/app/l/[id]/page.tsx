@@ -1,39 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { createClient } from "@supabase/supabase-js";
 import { TierBadge } from "@/components/TierBadge";
 import { Card } from "@/components/ui";
+import { loadPublicList } from "@/lib/sharedLinks";
 import { tierOf } from "@/lib/tiers";
 
 // Read-only shared 清單. Anyone with the link can open it, even without an account.
-
-interface Row {
-  title: string;
-  owner_name: string;
-  place_name: string | null;
-  area: string | null;
-  category_name: string | null;
-  color_ring: string | null;
-  owner_score: number | null;
-  sort_order: number | null;
-}
-
-async function loadList(id: string): Promise<Row[] | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const { data, error } = await supabase.rpc("get_public_list", { p_share: id });
-  if (error || !data?.length) return null;
-  return data as Row[];
-}
+// Its link-preview picture is drawn by opengraph-image.tsx next to this file.
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const rows = await loadList((await params).id);
+  const rows = await loadPublicList((await params).id);
   if (!rows) return { title: "Pokodai 口袋" };
-  return { title: `${rows[0].title} · ${rows[0].owner_name} 的口袋清單`, description: "不看陌生人的星星,看朋友的排名" };
+  const count = rows.filter((r) => r.place_name).length;
+  const title = `${rows[0].title} · ${rows[0].owner_name} 的口袋清單`;
+  const description = `${count} 個地方 · 不看陌生人的星星,看朋友的排名`;
+  return { title, description, openGraph: { title, description, siteName: "Pokodai 口袋", type: "website" } };
 }
 
 export default async function PublicListPage({ params }: { params: Promise<{ id: string }> }) {
-  const rows = await loadList((await params).id);
+  const rows = await loadPublicList((await params).id);
   if (!rows) {
     return (
       <main className="px-4 pt-16">

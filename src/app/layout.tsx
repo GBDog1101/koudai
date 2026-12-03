@@ -17,7 +17,19 @@ const notoSerif = Noto_Serif_TC({
 });
 
 export const metadata: Metadata = {
+  // Link previews need full addresses for their pictures.
+  metadataBase: new URL("https://koudai-zeta.vercel.app"),
   title: "Pokodai 口袋",
+  // What LINE / Instagram / iMessage show under a pasted link. Pages can override the text;
+  // the picture comes from opengraph-image.tsx files.
+  openGraph: {
+    title: "Pokodai 口袋",
+    description: "不看陌生人的星星,看朋友的排名",
+    siteName: "Pokodai 口袋",
+    type: "website",
+    locale: "zh_TW",
+  },
+  twitter: { card: "summary_large_image" },
   applicationName: "Pokodai 口袋",
   // iPhone home-screen app: full screen, short name under the icon.
   appleWebApp: { capable: true, title: "Pokodai", statusBarStyle: "default" },

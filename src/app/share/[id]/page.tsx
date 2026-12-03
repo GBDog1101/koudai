@@ -1,61 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { createClient } from "@supabase/supabase-js";
 import { TierBadge } from "@/components/TierBadge";
 import { Card } from "@/components/ui";
+import { linkOwner, loadRanking, rankingTitle, rankOf } from "@/lib/sharedLinks";
 import { tierOf } from "@/lib/tiers";
 
 // Read-only shared list. Anyone with the link can open it, even without an account.
-// The database function get_shared_list only returns the one list this link covers.
-
-interface Row {
-  owner_name: string;
-  category_name: string;
-  subcategory_name: string;
-  color_ring: string;
-  color_text: string;
-  place_name: string;
-  area: string | null;
-  score: number;
-  rank_position: number;
-  note: string | null;
-}
-
-function anonClient() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-}
-
-async function loadList(id: string): Promise<Row[] | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data, error } = await anonClient().rpc("get_shared_list", { p_id: id });
-  if (error) return null;
-  return (data as Row[]).map((r) => ({ ...r, score: Number(r.score) }));
-}
-
-/** Owner's name if this link exists (it may have no 朋友可見 places yet), else null. */
-async function linkOwner(id: string): Promise<string | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data } = await anonClient().rpc("shared_list_owner", { p_id: id });
-  return typeof data === "string" ? data : null;
-}
-
-function titleFor(rows: Row[], single: boolean) {
-  const first = rows[0];
-  const sameSub = rows.every((r) => r.subcategory_name === first.subcategory_name);
-  const sameCat = rows.every((r) => r.category_name === first.category_name);
-  const what = single && sameSub ? first.subcategory_name : sameCat ? first.category_name : "口袋名單";
-  return `${first.owner_name} 的${what}排名`;
-}
+// Its link-preview picture is drawn by opengraph-image.tsx next to this file.
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const rows = await loadList((await params).id);
+  const rows = await loadRanking((await params).id);
   if (!rows?.length) return { title: "Pokodai 口袋" };
-  return { title: `${titleFor(rows, true)} · Pokodai 口袋`, description: "不看陌生人的星星,看朋友的排名" };
+  const title = `${rankingTitle(rows, true)} · Pokodai 口袋`;
+  const description = `${rows.length} 個地方 · 不看陌生人的星星,看朋友的排名`;
+  return { title, description, openGraph: { title, description, siteName: "Pokodai 口袋", type: "website" } };
 }
 
 export default async function SharedListPage({ params }: { params: Promise<{ id: string }> }) {
   const id = (await params).id;
-  const rows = await loadList(id);
+  const rows = await loadRanking(id);
 
   if (!rows || rows.length === 0) {
     const owner = rows ? await linkOwner(id) : null;
@@ -84,14 +47,13 @@ export default async function SharedListPage({ params }: { params: Promise<{ id:
   return (
     <main className="px-4 pb-16 pt-8">
       <p className="font-serif text-lg font-bold text-muted">Pokodai 口袋</p>
-      <h1 className="mt-2 font-serif text-2xl font-bold">{titleFor(rows, true)}</h1>
+      <h1 className="mt-2 font-serif text-2xl font-bold">{rankingTitle(rows, true)}</h1>
       <p className="mt-1 text-sm text-muted">{rows.length} 個地方 · 依評級排序</p>
 
       <Card className="mt-6 px-5">
         <ol>
           {rows.map((r, i) => {
-            // Ties share a number: 1, 2, 2, 4
-            const rank = singleSub ? r.rank_position : 1 + rows.filter((o) => o.score > r.score).length;
+            const rank = rankOf(r, rows, singleSub);
             return (
               <li key={i} className="border-b border-divider py-4 last:border-0">
                 <div className="flex items-center gap-4">
