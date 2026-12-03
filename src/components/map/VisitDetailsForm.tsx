@@ -8,6 +8,7 @@ import {
   PRICE_BANDS,
   draftFrom,
   loadReference,
+  pickable,
   saveDetails,
   type Attribute,
   type DetailsDraft,
@@ -68,10 +69,12 @@ export default function VisitDetailsForm({
   previews.current = newFiles.map((f) => f.preview);
   useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
+  // Hidden tags stay visible only on visits that already had them, so they can be removed.
   const myAttributes = useMemo(
-    () => attributes.filter((a) => a.category_id === categoryId),
-    [attributes, categoryId],
+    () => pickable(attributes.filter((a) => a.category_id === categoryId), visit.attribute_ids),
+    [attributes, categoryId, visit.attribute_ids],
   );
+  const myLabels = useMemo(() => pickable(labels, visit.label_ids), [labels, visit.label_ids]);
   const keptPhotos = visit.photos.filter((p) => !removed.has(p.id));
   const photoCount = keptPhotos.length + newFiles.length;
   // Everything currently shown in the photo row, in order, for the full-screen viewer.
@@ -225,7 +228,7 @@ export default function VisitDetailsForm({
       {/* 標籤 */}
       <p className="section-label mb-2 mt-5">標籤</p>
       <div className="flex flex-wrap gap-2">
-        {labels.map((l) => (
+        {myLabels.map((l) => (
           <Chip key={l.id} selected={draft.label_ids.includes(l.id)} onClick={() => toggle("label_ids", l.id)}>
             {l.name}
           </Chip>

@@ -14,6 +14,8 @@ export interface Label {
   id: number;
   name: string;
   sort_order: number;
+  /** false = hidden from pickers (old visits still show it). Missing before 0013 → treat as active. */
+  active?: boolean;
 }
 export interface Attribute extends Label {
   category_id: number;
@@ -21,10 +23,15 @@ export interface Attribute extends Label {
 
 export async function loadReference(supabase: SupabaseClient) {
   const [{ data: labels }, { data: attributes }] = await Promise.all([
-    supabase.from("labels").select("id, name, sort_order").order("sort_order"),
-    supabase.from("attributes").select("id, category_id, name, sort_order").order("sort_order"),
+    supabase.from("labels").select("*").order("sort_order"),
+    supabase.from("attributes").select("*").order("sort_order"),
   ]);
   return { labels: (labels ?? []) as Label[], attributes: (attributes ?? []) as Attribute[] };
+}
+
+/** Tags to offer in a picker: active ones, plus any hidden one this visit already has (so it can be removed). */
+export function pickable<T extends Label>(all: T[], selected: number[] = []): T[] {
+  return all.filter((t) => t.active !== false || selected.includes(t.id));
 }
 
 export interface VisitPhoto {

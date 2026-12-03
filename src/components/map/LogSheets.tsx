@@ -7,7 +7,7 @@ import VisitDetailsForm from "@/components/map/VisitDetailsForm";
 import { TierBadge, useTierPack } from "@/components/TierBadge";
 import { Button, Chip } from "@/components/ui";
 import { createSubcategory, newId, type Category, type Subcategory } from "@/lib/data";
-import { loadVisit, type Visit } from "@/lib/details";
+import { loadReference, loadVisit, pickable, type Attribute, type Visit } from "@/lib/details";
 import type { MapLog } from "@/lib/mapData";
 import { guessSubcategory, saveTarget, type PlaceTarget } from "@/lib/placeTarget";
 import {
@@ -70,6 +70,15 @@ export default function LogSheets({
     existing?.subcategory_id ?? (startCategory ? guessSubcategory(startCategory, target) : null),
   );
   const [tier, setTier] = useState<Tier | null>(existing?.tier ?? null);
+  // FR-06 quick tags (這家…): only when logging a new visit; editable later in 補充細節.
+  const [allTags, setAllTags] = useState<Attribute[]>([]);
+  const [quickTags, setQuickTags] = useState<number[]>([]);
+  useEffect(() => {
+    if (existing) return;
+    loadReference(createClient())
+      .then((r) => setAllTags(r.attributes))
+      .catch(() => {});
+  }, [existing]);
   const pack = useTierPack();
   const labels = TIER_PACKS[pack].labels;
   const [visibility, setVisibility] = useState<Visibility>(existing?.visibility ?? "private");
@@ -100,6 +109,10 @@ export default function LogSheets({
     return counts;
   }, [myRankings]);
   const sub = category?.subcategories.find((s) => s.id === subId) ?? null;
+  const categoryTags = useMemo(
+    () => pickable(allTags.filter((t) => t.category_id === categoryId)),
+    [allTags, categoryId],
+  );
 
   // Other places in the same 細項 + tier: only then can the new one be sorted among them.
   const sameTier =
@@ -193,6 +206,12 @@ export default function LogSheets({
     setResult(mine);
     setRank(overallRank(mine, subRanks));
     const visitId = (data as string | null) ?? null;
+    const tagsForCategory = new Set(categoryTags.map((t) => t.id));
+    const chosen = quickTags.filter((id) => tagsForCategory.has(id));
+    if (visitId && chosen.length) {
+      // Not worth failing the whole log over: the tags can be added again in 補充細節.
+      await supabase.from("visit_attributes").insert(chosen.map((attribute_id) => ({ visit_id: visitId, attribute_id })));
+    }
     if (visitId) setVisit(await loadVisit(supabase, visitId));
     setStep("done");
     onSaved(pid);
@@ -354,6 +373,27 @@ export default function LogSheets({
           );
         })}
       </div>
+
+      {!existing && categoryTags.length > 0 && (
+        <>
+          <p className="section-label mb-2 mt-5">
+            這家… <span className="font-normal normal-case tracking-normal text-muted">(可不選)</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {categoryTags.map((t) => (
+              <Chip
+                key={t.id}
+                selected={quickTags.includes(t.id)}
+                onClick={() =>
+                  setQuickTags((q) => (q.includes(t.id) ? q.filter((x) => x !== t.id) : [...q, t.id]))
+                }
+              >
+                {t.name}
+              </Chip>
+            ))}
+          </div>
+        </>
+      )}
 
       <button
         type="button"

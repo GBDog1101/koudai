@@ -92,11 +92,12 @@ Built-in 細項 (expanded Nov 2026, migration 0009):
 
 **Picking a 細項** (記錄 sheet): up to 8 likely chips (the app's guess from the place's name and map tags, the 細項 you use most, then popular built-in ones) plus a search box over all 細項 in the category. If nothing matches, 「＋ 新增『…』」 adds it (1–12 characters, shared with everyone, `created_by` = who added it). 口袋 › 排名 shows only the 細項 you've ranked something in.
 
-**Labels** (any category): 約會, 聚餐, 一個人, 慶生, 適合讀書, 寵物友善, 要排隊, 送禮
+**Labels** (any category): 約會, 聚餐, 慶生, 寵物友善, 送禮 (一個人, 適合讀書, 要排隊 are hidden since 0013 — covered by the tags below)
 
-**Category attributes** (yes/no facts users can tag; aggregated per place and usable as map filters):
-- 美食: 排隊 30 分以上, 只收現金, 可行動支付, 份量大
-- 咖啡廳: 有插座, Wi-Fi, 不限時, 很安靜
+**Category attributes** (Taiwan micro-tags, FR-06: yes/no facts users tap — in the 記錄 sheet as 「這家…」 for a new visit, and in 補充細節; aggregated per place and usable as map filters):
+- 美食: 巷弄隱藏, 一人友善, 只收現金, 可訂位, 排隊值得, 份量大
+- 咖啡廳: 不限時, 有插座, 安靜好讀, 低消一杯飲品, 甜點必點, 好拍採光
+- Hidden tags (`active = false`) leave the pickers but still show on visits that used them.
 - 商店: 可刷卡, 可客製, 有展覽
 - 景點: 適合傍晚, 需預約, 免門票
 
@@ -114,7 +115,7 @@ Rankings are always within one subcategory (ramen vs ramen).
 - `categories`: id, name, color_ring, color_text, color_tint, sort_order
 - `subcategories`: id, category_id, name, sort_order
 - `labels`: id, name, sort_order
-- `attributes`: id, category_id, name, sort_order
+- `attributes`: id, category_id, name, sort_order, active (labels has active too)
 - `places`: id, apple_place_id, name, area (neighborhood), city, lat, lng, created_at — subject to Apple's storage rules; see §1
 - `rankings`: one row per user + place. id, user_id, place_id, subcategory_id, tier (`S` | `A` | `B` | `C` | `D`), rank_position (int, within user + subcategory + tier), score (numeric, 1 decimal, hidden; inside the tier's range), visibility (`private` | `friends`), created_at, updated_at. Unique (user_id, place_id).
 - `visits`: one row per visit. id, user_id, place_id, ranking_id, visited_on (date), price_band, public_note (≤ 140 chars), private_note (only the owner can ever read it), created_at
