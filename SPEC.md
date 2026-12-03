@@ -240,6 +240,7 @@ Segmented tabs with counts: **去過** (all ranked places, newest first, with da
 - PWA (installable, icon), loading/empty/error states, basic feature analytics (no personal data)
   - PWA done early (2026-12-03): app name "Pokodai 口袋" (home-screen label "Pokodai"), pin icon from the logo, manifest opens on /map full screen, 我的 → 加到主畫面 card (iPhone steps, Android 安裝 button, hidden once installed). No offline mode.
   - L2 done 2026-12-03 (0014): a tagged person can remove their own tag from 通知, the feed card or the place's 朋友怎麼說 (RemoveTagSheet). The tagger is not notified and may tag them again.
+  - L4 done 2026-12-03 (0015): 檢舉 sheet (6 reasons + note) on friends' visits (feed ⋯, 朋友怎麼說 ⋯), comments, 問朋友 questions/answers, people (朋友 page); report_content() records a server-side snapshot into the private reports table; public /share and /l pages have an email 檢舉 link. Review steps: docs/handling-reports.md.
   - Link previews done 2026-12-03 (FR-21): every page has og/twitter tags; logo picture for all links (src/app/opengraph-image.tsx); /share/[id] and /l/[id] draw title + top 3 with tier stamps (src/lib/og.tsx, Chinese font subset from Google Fonts, falls back to the logo picture). Shows only what the public page shows.
 - Deploy to Vercel; invite about 20 test users
 

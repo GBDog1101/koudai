@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import Avatar from "@/components/Avatar";
 import { RemoveTagSheet } from "@/components/RemoveTagSheet";
+import { ReportSheet } from "@/components/ReportSheet";
 import { MustSkipLines } from "@/components/MustSkip";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { TierBadge, useTierPack } from "@/components/TierBadge";
@@ -54,6 +55,9 @@ export default function VisitCard({
   // L2: you can take your own name off a friend's visit.
   const [companions, setCompanions] = useState(v.companion_ids);
   const [removingTag, setRemovingTag] = useState(false);
+  // L4 檢舉: this visit, or one of its comments.
+  const [reporting, setReporting] = useState<{ kind: "visit" | "comment"; id: string; who: string } | null>(null);
+  const [reported, setReported] = useState<Set<string>>(new Set());
   const taggedMe = v.user_id !== me && companions.includes(me);
   const [likeCount, setLikeCount] = useState(v.reactions.length);
   const [commentCount, setCommentCount] = useState(v.comment_count);
@@ -111,7 +115,25 @@ export default function VisitCard({
           {companions.length > 0 && <span className="text-muted"> 和 {companions.map(name).join("、")}</span>}
           <span className="text-muted"> · {timeAgo(v.created_at)}</span>
         </p>
+        {v.user_id !== me && (
+          <button
+            onClick={() => setReporting({ kind: "visit", id: v.id, who: name(v.user_id) })}
+            aria-label="檢舉這則紀錄"
+            className="min-h-11 shrink-0 px-2 text-lg leading-none text-muted"
+          >
+            {reported.has(v.id) ? <span className="text-xs">已檢舉</span> : "⋯"}
+          </button>
+        )}
       </div>
+      {reporting && (
+        <ReportSheet
+          kind={reporting.kind}
+          targetId={reporting.id}
+          who={reporting.who}
+          onReported={() => setReported((r) => new Set(r).add(reporting.id))}
+          onClose={() => setReporting(null)}
+        />
+      )}
       {taggedMe && (
         <button onClick={() => setRemovingTag(true)} className="ml-12 min-h-9 text-xs text-muted underline">
           移除我的標記
@@ -219,6 +241,17 @@ export default function VisitCard({
                 <p className="min-w-0 flex-1">
                   <b>{name(c.user_id)}</b> {c.body}
                 </p>
+                {c.user_id !== me &&
+                  (reported.has(c.id) ? (
+                    <span className="shrink-0 px-1 text-xs text-muted">已檢舉</span>
+                  ) : (
+                    <button
+                      onClick={() => setReporting({ kind: "comment", id: c.id, who: name(c.user_id) })}
+                      className="shrink-0 px-1 text-xs text-muted"
+                    >
+                      檢舉
+                    </button>
+                  ))}
                 {(c.user_id === me || v.user_id === me) && (
                   <button onClick={() => remove(c)} aria-label="刪除留言" className="shrink-0 px-1 text-xs text-muted">
                     ✕

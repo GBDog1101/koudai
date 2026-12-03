@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TierBadge } from "@/components/TierBadge";
+import { ReportPageLink } from "@/components/ReportPageLink";
 import { Card } from "@/components/ui";
 import { loadPublicList } from "@/lib/sharedLinks";
 import { tierOf } from "@/lib/tiers";
@@ -62,6 +63,7 @@ export default async function PublicListPage({ params }: { params: Promise<{ id:
           開始用口袋
         </Link>
       </Card>
+      <ReportPageLink path={`/l/${(await params).id}`} />
     </main>
   );
 }

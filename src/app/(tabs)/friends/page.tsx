@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { ReportSheet } from "@/components/ReportSheet";
 import { Button, Card } from "@/components/ui";
 import {
   findByHandle,
@@ -19,6 +20,18 @@ export default function FriendsPage() {
   const [handle, setHandle] = useState("");
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  // L4 檢舉 a person (their name or @handle).
+  const [reporting, setReporting] = useState<Profile | null>(null);
+  const [reported, setReported] = useState<Set<string>>(new Set());
+  const reportButton = (p: Profile) => (
+    <button
+      onClick={() => setReporting(p)}
+      disabled={reported.has(p.id)}
+      className="min-h-11 px-2 text-sm text-muted"
+    >
+      {reported.has(p.id) ? "已檢舉" : "檢舉"}
+    </button>
+  );
 
   const reload = useCallback(async (myId: string) => {
     setGraph(await loadFriendGraph(createClient(), myId));
@@ -117,6 +130,7 @@ export default function FriendsPage() {
         <Section title="追蹤了你">
           {graph.requests.map((p) => (
             <Row key={p.id} p={p}>
+              {reportButton(p)}
               <Button className="min-h-10 px-4 text-sm" onClick={() => act(p, "follow")}>
                 回追
               </Button>
@@ -131,6 +145,7 @@ export default function FriendsPage() {
         )}
         {graph.friends.map((p) => (
           <Row key={p.id} p={p}>
+            {reportButton(p)}
             <button onClick={() => act(p, "unfollow")} className="min-h-11 px-2 text-sm text-muted">
               取消追蹤
             </button>
@@ -148,6 +163,15 @@ export default function FriendsPage() {
             </Row>
           ))}
         </Section>
+      )}
+      {reporting && (
+        <ReportSheet
+          kind="profile"
+          targetId={reporting.id}
+          who={reporting.display_name}
+          onReported={() => setReported((r) => new Set(r).add(reporting.id))}
+          onClose={() => setReporting(null)}
+        />
       )}
     </div>
   );

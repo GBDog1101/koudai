@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { ReportSheet } from "@/components/ReportSheet";
 import Sheet from "@/components/Sheet";
 import { useTierPack } from "@/components/TierBadge";
 import { Button, Card } from "@/components/ui";
@@ -31,6 +32,9 @@ export default function QuestionCard({
   const [answering, setAnswering] = useState(false);
   const name = (id: string) => (id === me ? "你" : people.get(id)?.display_name ?? "朋友");
   const mine = q.user_id === me;
+  // L4 檢舉: the question, or someone's answer.
+  const [reporting, setReporting] = useState<{ kind: "question" | "answer"; id: string; who: string } | null>(null);
+  const [reported, setReported] = useState<Set<string>>(new Set());
 
   async function remove() {
     if (!confirm("刪除這個問題?")) return;
@@ -46,9 +50,18 @@ export default function QuestionCard({
           <span className="font-bold">{name(q.user_id)}</span>
           <span className="text-muted"> 問朋友 · {timeAgo(q.created_at)}</span>
         </p>
-        {mine && (
+        {mine ? (
           <button onClick={remove} className="min-h-11 px-2 text-xs text-muted">
             刪除
+          </button>
+        ) : (
+          <button
+            onClick={() => setReporting({ kind: "question", id: q.id, who: name(q.user_id) })}
+            disabled={reported.has(q.id)}
+            aria-label="檢舉這個問題"
+            className="min-h-11 px-2 text-lg leading-none text-muted"
+          >
+            {reported.has(q.id) ? <span className="text-xs">已檢舉</span> : "⋯"}
           </button>
         )}
       </div>
@@ -57,8 +70,17 @@ export default function QuestionCard({
       {q.answers.length > 0 && (
         <ol className="mt-3 flex flex-col gap-2">
           {q.answers.map((a) => (
-            <li key={a.id}>
-              <Link href={`/map?place=${a.place.id}`} className="block rounded-2xl bg-bg px-4 py-3">
+            <li key={a.id} className="relative">
+              {a.user_id !== me && (
+                <button
+                  onClick={() => setReporting({ kind: "answer", id: a.id, who: name(a.user_id) })}
+                  disabled={reported.has(a.id)}
+                  className="absolute right-2 top-1 z-10 min-h-9 px-2 text-xs text-muted"
+                >
+                  {reported.has(a.id) ? "已檢舉" : "檢舉"}
+                </button>
+              )}
+              <Link href={`/map?place=${a.place.id}`} className="block rounded-2xl bg-bg px-4 py-3 pr-14">
                 <p className="text-xs text-muted">{name(a.user_id)} 推薦</p>
                 <p className="font-serif font-bold">
                   {a.place.name}
@@ -78,6 +100,15 @@ export default function QuestionCard({
       )}
       {mine && q.answers.length === 0 && <p className="mt-3 text-sm text-muted">等朋友推薦中…</p>}
 
+      {reporting && (
+        <ReportSheet
+          kind={reporting.kind}
+          targetId={reporting.id}
+          who={reporting.who}
+          onReported={() => setReported((r) => new Set(r).add(reporting.id))}
+          onClose={() => setReporting(null)}
+        />
+      )}
       {answering && (
         <AnswerSheet
           question={q}

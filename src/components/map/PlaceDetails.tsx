@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { MUST_LOOK, MustSkipLines, SKIP_LOOK } from "@/components/MustSkip";
 import { RemoveTagSheet } from "@/components/RemoveTagSheet";
+import { ReportSheet } from "@/components/ReportSheet";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import {
   loadPlaceSummary,
@@ -69,6 +70,8 @@ export function PlaceDetails({
   const [labels, setLabels] = useState<Label[]>([]);
   const [viewer, setViewer] = useState<{ urls: string[]; start: number } | null>(null);
   const [removingTag, setRemovingTag] = useState<Visit | null>(null);
+  const [reporting, setReporting] = useState<Visit | null>(null);
+  const [reported, setReported] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const supabase = createClient();
@@ -208,12 +211,22 @@ export function PlaceDetails({
               <li key={v.id} className="flex gap-3">
                 <Avatar name={name(v.user_id)} size={32} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm">
+                  <p className="flex items-start gap-2 text-sm">
+                    <span className="min-w-0 flex-1">
                     <b>{name(v.user_id)}</b>
                     {v.companion_ids.length > 0 && (
                       <span className="text-muted"> 和 {v.companion_ids.map(nameOrYou).join("、")}</span>
                     )}
                     <span className="text-muted"> · {v.visited_on.replaceAll("-", "/")}</span>
+                    </span>
+                    <button
+                      onClick={() => setReporting(v)}
+                      disabled={reported.has(v.id)}
+                      aria-label="檢舉這則紀錄"
+                      className="shrink-0 px-1 leading-none text-muted"
+                    >
+                      {reported.has(v.id) ? <span className="text-xs">已檢舉</span> : "⋯"}
+                    </button>
                   </p>
                   {v.companion_ids.includes(myUserId) && (
                     <button onClick={() => setRemovingTag(v)} className="min-h-9 text-xs text-muted underline">
@@ -244,6 +257,15 @@ export function PlaceDetails({
             setRemovingTag(null);
           }}
           onClose={() => setRemovingTag(null)}
+        />
+      )}
+      {reporting && (
+        <ReportSheet
+          kind="visit"
+          targetId={reporting.id}
+          who={name(reporting.user_id)}
+          onReported={() => setReported((r) => new Set(r).add(reporting.id))}
+          onClose={() => setReporting(null)}
         />
       )}
       {viewer && <PhotoViewer urls={viewer.urls} start={viewer.start} onClose={() => setViewer(null)} />}

@@ -50,6 +50,10 @@ export async function collectMyData(supabase: SupabaseClient, userId: string) {
       run: () => supabase.from("want_to_go").select("*, place:places(name, area)").eq("user_id", userId),
     },
     { name: "share_links", run: () => supabase.from("shared_lists").select("*").eq("user_id", userId) },
+    {
+      name: "reports_you_sent",
+      run: () => supabase.from("reports").select("id, kind, target_id, reason, details, created_at").eq("reporter_id", userId),
+    },
     { name: "following", run: () => supabase.from("follows").select("following_id, created_at").eq("follower_id", userId) },
     { name: "followers", run: () => supabase.from("follows").select("follower_id, created_at").eq("following_id", userId) },
     { name: "old_logs_v1", run: () => supabase.from("logs_v1_backup").select("*").eq("user_id", userId) },
