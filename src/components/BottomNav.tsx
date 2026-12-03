@@ -24,7 +24,8 @@ export default function BottomNav() {
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-1 text-[13px] font-medium ${
+                // Text sits near the top of the row, away from the iPhone's swipe-up bar.
+                className={`flex h-14 flex-col items-center justify-start gap-1 pt-2 text-[13px] font-medium ${
                   active ? "text-ink" : "text-muted-2"
                 }`}
               >
