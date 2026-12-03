@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import {
   loadPlaceSummary,
   loadReference,
@@ -64,6 +65,7 @@ export function PlaceDetails({
   const [people, setPeople] = useState<Map<string, Profile>>(new Map());
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [labels, setLabels] = useState<Label[]>([]);
+  const [viewer, setViewer] = useState<{ urls: string[]; start: number } | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -84,19 +86,33 @@ export function PlaceDetails({
   const labelName = (id: number) => labels.find((l) => l.id === id)?.name;
   const name = (id: string) => people.get(id)?.display_name ?? "朋友";
 
-  const Photos = ({ v }: { v: Visit }) =>
-    v.photos.length ? (
+  const Photos = ({ v }: { v: Visit }) => {
+    if (!v.photos.length) return null;
+    const shown = v.photos.map((p) => urls.get(p.storage_path)).filter((u): u is string => !!u);
+    return (
       <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-        {v.photos.map((p) => (
-          <div key={p.id} className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl" style={{ background: tint }}>
-            {urls.get(p.storage_path) && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={urls.get(p.storage_path)} alt="" className="h-full w-full object-cover" loading="lazy" />
-            )}
-          </div>
-        ))}
+        {v.photos.map((p) => {
+          const url = urls.get(p.storage_path);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-label="放大照片"
+              disabled={!url}
+              onClick={() => url && setViewer({ urls: shown, start: shown.indexOf(url) })}
+              className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl"
+              style={{ background: tint }}
+            >
+              {url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+              )}
+            </button>
+          );
+        })}
       </div>
-    ) : null;
+    );
+  };
 
   return (
     <div className="mt-6 border-t border-divider pt-5">
@@ -169,6 +185,7 @@ export function PlaceDetails({
           </div>
         </section>
       )}
+      {viewer && <PhotoViewer urls={viewer.urls} start={viewer.start} onClose={() => setViewer(null)} />}
     </div>
   );
 }

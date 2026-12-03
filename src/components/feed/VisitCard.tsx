@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Avatar from "@/components/Avatar";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { TierBadge, useTierPack } from "@/components/TierBadge";
 import { Card } from "@/components/ui";
 import type { Label } from "@/lib/details";
@@ -54,8 +55,10 @@ export default function VisitCard({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const pack = useTierPack();
+  const [viewing, setViewing] = useState<number | null>(null);
 
   if (!cat || !sub) return null;
+  const shownPhotos = v.photo_paths.map((p) => photoUrls.get(p)).filter((u): u is string => !!u);
 
   async function toggleLike() {
     const next = !liked;
@@ -120,19 +123,29 @@ export default function VisitCard({
       {/* Photos */}
       {v.photo_paths.length > 0 && (
         <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
-          {v.photo_paths.map((p) => (
-            <div
-              key={p}
-              className="h-32 w-32 shrink-0 overflow-hidden rounded-2xl"
-              style={{ background: cat.color_tint ?? "#F0F1EC" }}
-            >
-              {photoUrls.get(p) && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoUrls.get(p)} alt="" className="h-full w-full object-cover" loading="lazy" />
-              )}
-            </div>
-          ))}
+          {v.photo_paths.map((p) => {
+            const url = photoUrls.get(p);
+            return (
+              <button
+                key={p}
+                type="button"
+                aria-label="放大照片"
+                disabled={!url}
+                onClick={() => url && setViewing(shownPhotos.indexOf(url))}
+                className="h-32 w-32 shrink-0 overflow-hidden rounded-2xl"
+                style={{ background: cat.color_tint ?? "#F0F1EC" }}
+              >
+                {url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                )}
+              </button>
+            );
+          })}
         </div>
+      )}
+      {viewing !== null && (
+        <PhotoViewer urls={shownPhotos} start={viewing} onClose={() => setViewing(null)} />
       )}
 
       {/* Labels */}

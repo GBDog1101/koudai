@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { Button, Chip } from "@/components/ui";
 import {
   PRICE_BANDS,
@@ -49,6 +50,7 @@ export default function VisitDetailsForm({
   const [savedUrls, setSavedUrls] = useState<Map<string, string>>(new Map());
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [newFiles, setNewFiles] = useState<{ file: File; preview: string }[]>([]);
+  const [viewing, setViewing] = useState<number | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -72,6 +74,11 @@ export default function VisitDetailsForm({
   );
   const keptPhotos = visit.photos.filter((p) => !removed.has(p.id));
   const photoCount = keptPhotos.length + newFiles.length;
+  // Everything currently shown in the photo row, in order, for the full-screen viewer.
+  const shownPhotos = [
+    ...keptPhotos.map((p) => savedUrls.get(p.storage_path)).filter((u): u is string => !!u),
+    ...newFiles.map((f) => f.preview),
+  ];
 
   const toggle = <K extends "label_ids" | "attribute_ids" | "companion_ids">(key: K, id: DetailsDraft[K][number]) =>
     setDraft((d) => {
@@ -120,14 +127,24 @@ export default function VisitDetailsForm({
 
   return (
     <div>
+      {viewing !== null && (
+        <PhotoViewer urls={shownPhotos} start={viewing} onClose={() => setViewing(null)} />
+      )}
       {/* 照片 */}
       <p className="section-label mb-2">照片 {photoCount > 0 && `${photoCount} / ${MAX_PHOTOS}`}</p>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {keptPhotos.map((p) => (
           <div key={p.id} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-bg">
             {savedUrls.get(p.storage_path) && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={savedUrls.get(p.storage_path)} alt="" className="h-full w-full object-cover" />
+              <button
+                type="button"
+                aria-label="放大照片"
+                onClick={() => setViewing(shownPhotos.indexOf(savedUrls.get(p.storage_path)!))}
+                className="h-full w-full"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={savedUrls.get(p.storage_path)} alt="" className="h-full w-full object-cover" />
+              </button>
             )}
             <button
               onClick={() => setRemoved((r) => new Set(r).add(p.id))}
@@ -140,8 +157,15 @@ export default function VisitDetailsForm({
         ))}
         {newFiles.map((f, i) => (
           <div key={f.preview} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-bg">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={f.preview} alt="" className="h-full w-full object-cover" />
+            <button
+              type="button"
+              aria-label="放大照片"
+              onClick={() => setViewing(shownPhotos.indexOf(f.preview))}
+              className="h-full w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={f.preview} alt="" className="h-full w-full object-cover" />
+            </button>
             <button
               onClick={() => setNewFiles((all) => all.filter((_, j) => j !== i))}
               aria-label="移除照片"
