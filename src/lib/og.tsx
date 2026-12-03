@@ -45,7 +45,8 @@ const clip = (s: string, n: number) => ([...s].length > n ? [...s].slice(0, n - 
 /** The plain logo picture: used for every link without its own picture, and as the fallback. */
 export async function brandImage() {
   const logo = await asset("logo.png");
-  const text = "Pokodai 口袋" + TAGLINE + "和朋友一起記錄、排名吃過的地方";
+  // LINE shows its own text strip under the picture, so the picture keeps only the big logo and name.
+  const text = "Pokodai 口袋";
   let f: Awaited<ReturnType<typeof fonts>> | null = null;
   try {
     f = await fonts(text);
@@ -56,14 +57,8 @@ export async function brandImage() {
     (
       <div style={{ display: "flex", width: "100%", height: "100%", background: LOGO_BG, alignItems: "center", justifyContent: "center" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logo} width={460} height={460} alt="" />
-        {f && (
-          <div style={{ display: "flex", flexDirection: "column", marginLeft: 48, maxWidth: 560 }}>
-            <div style={{ fontFamily: "Serif", fontSize: 68, color: INK }}>Pokodai 口袋</div>
-            <div style={{ fontFamily: "Sans", fontSize: 36, color: INK, marginTop: 20 }}>{TAGLINE}</div>
-            <div style={{ fontFamily: "Sans", fontSize: 30, color: MUTED, marginTop: 14 }}>和朋友一起記錄、排名吃過的地方</div>
-          </div>
-        )}
+        <img src={logo} width={f ? 470 : 560} height={f ? 470 : 560} alt="" />
+        {f && <div style={{ fontFamily: "Serif", fontSize: 90, color: INK, marginLeft: 28 }}>Pokodai 口袋</div>}
       </div>
     ),
     { ...OG_SIZE, fonts: f ?? undefined },
