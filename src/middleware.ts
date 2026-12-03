@@ -9,7 +9,10 @@ export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // Pages anyone can open without logging in. /share = read-only shared lists.
   // /share = shared ranking lists, /l/ = shared 清單, /privacy and /terms = policy pages
-  const isPublic = ["/login", "/auth", "/share", "/l/", "/privacy", "/terms"].some((p) => pathname.startsWith(p));
+  // /manifest.webmanifest = install info (icons are image files, already skipped by the matcher below)
+  const isPublic = ["/login", "/auth", "/share", "/l/", "/privacy", "/terms", "/manifest.webmanifest"].some((p) =>
+    pathname.startsWith(p),
+  );
 
   if (!url || !key) {
     // Supabase keys not set yet — show the login page, which explains what to do.

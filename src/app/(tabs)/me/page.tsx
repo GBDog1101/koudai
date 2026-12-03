@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AccountCard } from "@/components/AccountCard";
+import { InstallCard } from "@/components/InstallCard";
 import { SharingCard } from "@/components/ProfileExtras";
 import { TierPackPicker } from "@/components/TierBadge";
 import { Button, Card } from "@/components/ui";
@@ -98,6 +99,7 @@ export default function ProfilePage() {
         朋友與邀請
         <span className="text-muted">→</span>
       </Link>
+      <InstallCard />
       <SharingCard userId={userId} />
       <TierPackPicker />
       {userId && <AccountCard userId={userId} />}

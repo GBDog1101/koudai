@@ -176,7 +176,7 @@ export default function FeedPage() {
     <div>
       <header className="mb-4 flex items-start justify-between gap-2">
         <div>
-          <h1 className="font-serif text-3xl font-bold">口袋</h1>
+          <h1 className="font-serif text-2xl font-bold">Pokodai 口袋</h1>
           <p className="mt-1 text-sm text-muted">不看陌生人的星星,看朋友的排名</p>
         </div>
         <nav className="flex shrink-0 items-center">

@@ -6,7 +6,7 @@ export function LegalDoc({ title, children }: { title: string; children: React.R
   return (
     <main className="px-5 pb-16 pt-8">
       <Link href="/" className="font-serif text-lg font-bold text-muted">
-        口袋
+        Pokodai 口袋
       </Link>
       <h1 className="mt-2 font-serif text-2xl font-bold">{title}</h1>
       <p className="mt-1 text-sm text-muted">最後更新:{LEGAL_UPDATED}</p>

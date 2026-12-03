@@ -67,7 +67,7 @@ export default function FriendsPage() {
   async function share() {
     if (navigator.share) {
       try {
-        await navigator.share({ title: "口袋", text: `來口袋追蹤我 @${me?.handle}`, url: inviteLink });
+        await navigator.share({ title: "Pokodai 口袋", text: `來口袋追蹤我 @${me?.handle}`, url: inviteLink });
         return;
       } catch {
         // cancelled — fall through to copy

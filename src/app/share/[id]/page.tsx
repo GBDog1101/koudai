@@ -49,8 +49,8 @@ function titleFor(rows: Row[], single: boolean) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const rows = await loadList((await params).id);
-  if (!rows?.length) return { title: "口袋" };
-  return { title: `${titleFor(rows, true)} · 口袋`, description: "不看陌生人的星星,看朋友的排名" };
+  if (!rows?.length) return { title: "Pokodai 口袋" };
+  return { title: `${titleFor(rows, true)} · Pokodai 口袋`, description: "不看陌生人的星星,看朋友的排名" };
 }
 
 export default async function SharedListPage({ params }: { params: Promise<{ id: string }> }) {
@@ -83,7 +83,7 @@ export default async function SharedListPage({ params }: { params: Promise<{ id:
 
   return (
     <main className="px-4 pb-16 pt-8">
-      <p className="font-serif text-lg font-bold text-muted">口袋</p>
+      <p className="font-serif text-lg font-bold text-muted">Pokodai 口袋</p>
       <h1 className="mt-2 font-serif text-2xl font-bold">{titleFor(rows, true)}</h1>
       <p className="mt-1 text-sm text-muted">{rows.length} 個地方 · 依評級排序</p>
 

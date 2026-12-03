@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Bullets, LegalDoc, Section } from "@/components/LegalDoc";
 import { CONTACT_EMAIL, DATA_REGION, OPERATOR } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "隱私權政策 · 口袋" };
+export const metadata: Metadata = { title: "隱私權政策 · Pokodai 口袋" };
 
 // Written to cover the notice items of Taiwan's 個人資料保護法 §8 and the rights in §3,
 // based on what the app actually does. Keep it in step with the app when features change.
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
   return (
     <LegalDoc title="隱私權政策">
       <p>
-        口袋是一個和朋友分享、排名吃過和去過的地方的服務,由 {OPERATOR}(以下稱「我們」)經營。
+        Pokodai 口袋(以下稱「口袋」)是一個和朋友分享、排名吃過和去過的地方的服務,由 {OPERATOR}(以下稱「我們」)經營。
         這份政策說明我們收集哪些個人資料、為什麼收集、誰看得到,以及你有哪些權利。
       </p>
 

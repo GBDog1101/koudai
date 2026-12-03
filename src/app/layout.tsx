@@ -17,7 +17,10 @@ const notoSerif = Noto_Serif_TC({
 });
 
 export const metadata: Metadata = {
-  title: "口袋",
+  title: "Pokodai 口袋",
+  applicationName: "Pokodai 口袋",
+  // iPhone home-screen app: full screen, short name under the icon.
+  appleWebApp: { capable: true, title: "Pokodai", statusBarStyle: "default" },
   description: "不看陌生人的星星,看朋友的排名",
   // Google Search Console ownership proof (needed for Google sign-in branding). Not a secret.
   verification: { google: "D3F7eeWx-1FQMEARDLLjt6sJsGHiHNKCFZtAVevktEA" },

@@ -1,4 +1,4 @@
-# 口袋 (Koudai) — Build Spec v2
+# Pokodai 口袋 (Koudai) — Build Spec v2
 
 A social place-ranking app for Taiwan. Users find places on the map, log and rank them by comparing them with similar places they've already ranked, add optional details (photos, who they went with, labels, dishes), and see friends' rankings. Pitch: 「不看陌生人的星星,看朋友的排名」 (skip strangers' stars, see your friends' rankings).
 
@@ -238,6 +238,7 @@ Segmented tabs with counts: **去過** (all ranked places, newest first, with da
 **Phase 5 — Delight + polish**
 - 集章冊, yearly goal, streak, 口味分析, themes, stamp toast
 - PWA (installable, icon), loading/empty/error states, basic feature analytics (no personal data)
+  - PWA done early (2026-12-03): app name "Pokodai 口袋" (home-screen label "Pokodai"), pin icon from the logo, manifest opens on /map full screen, 我的 → 加到主畫面 card (iPhone steps, Android 安裝 button, hidden once installed). No offline mode.
 - Deploy to Vercel; invite about 20 test users
 
 ---

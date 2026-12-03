@@ -84,7 +84,7 @@ export default function LoginPage() {
 
   return (
     <main className="px-4 pt-16">
-      <h1 className="font-serif text-4xl font-bold">口袋</h1>
+      <h1 className="font-serif text-4xl font-bold">Pokodai 口袋</h1>
       <p className="mt-2 text-muted">不看陌生人的星星,看朋友的排名</p>
 
       {deleted && (

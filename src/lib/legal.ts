@@ -2,4 +2,4 @@
 export const OPERATOR = "Pokodai Team";
 export const CONTACT_EMAIL = "pokodai1102@gmail.com";
 export const DATA_REGION = "南韓首爾(AWS ap-northeast-2)";
-export const LEGAL_UPDATED = "2026 年 12 月 1 日";
+export const LEGAL_UPDATED = "2026 年 12 月 3 日";

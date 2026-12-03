@@ -3,13 +3,13 @@ import Link from "next/link";
 import { Bullets, LegalDoc, Section } from "@/components/LegalDoc";
 import { CONTACT_EMAIL, OPERATOR } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "服務條款 · 口袋" };
+export const metadata: Metadata = { title: "服務條款 · Pokodai 口袋" };
 
 export default function TermsPage() {
   return (
     <LegalDoc title="服務條款">
       <p>
-        歡迎使用口袋。口袋由 {OPERATOR}(以下稱「我們」)經營。登入或使用口袋,就表示你同意這份服務條款和
+        歡迎使用 Pokodai 口袋(以下稱「口袋」)。口袋由 {OPERATOR}(以下稱「我們」)經營。登入或使用口袋,就表示你同意這份服務條款和
         <Link href="/privacy" className="underline">
           隱私權政策
         </Link>
