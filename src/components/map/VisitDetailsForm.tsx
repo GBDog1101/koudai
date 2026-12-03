@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MAX_MUST, MAX_SKIP, MUST_LOOK, MustSkipInput, SKIP_LOOK } from "@/components/MustSkip";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { Button, Chip } from "@/components/ui";
 import {
@@ -42,7 +43,6 @@ export default function VisitDetailsForm({
   const [labels, setLabels] = useState<Label[]>([]);
   const [attributes, setAttributes] = useState<Attribute[]>([]);
   const [friends, setFriends] = useState<Profile[]>([]);
-  const [dish, setDish] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -85,14 +85,6 @@ export default function VisitDetailsForm({
       const list = d[key] as (typeof id)[];
       return { ...d, [key]: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] };
     });
-
-  function addDish() {
-    const name = dish.trim().slice(0, 40);
-    if (name && !draft.dishes.includes(name) && draft.dishes.length < 5) {
-      setDraft({ ...draft, dishes: [...draft.dishes, name] });
-    }
-    setDish("");
-  }
 
   function pickPhotos(list: FileList | null) {
     if (!list) return;
@@ -268,43 +260,25 @@ export default function VisitDetailsForm({
         ))}
       </div>
 
-      {/* 最愛餐點 */}
-      <p className="section-label mb-2 mt-5">最愛餐點</p>
-      {draft.dishes.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {draft.dishes.map((d) => (
-            <button
-              key={d}
-              onClick={() => setDraft({ ...draft, dishes: draft.dishes.filter((x) => x !== d) })}
-              aria-label={`移除 ${d}`}
-              className="flex min-h-11 items-center gap-2 rounded-full bg-bg px-4 text-sm"
-            >
-              {d} <span className="text-muted">✕</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {draft.dishes.length < 5 && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            addDish();
-          }}
-          className="flex gap-2"
-        >
-          <input
-            value={dish}
-            onChange={(e) => setDish(e.target.value)}
-            maxLength={40}
-            placeholder="例如 豚骨拉麵"
-            aria-label="最愛餐點"
-            className="min-h-12 min-w-0 flex-1 rounded-full border border-hairline px-5 outline-none focus:border-ink"
-          />
-          <Button type="submit" variant="secondary" disabled={!dish.trim()}>
-            加入
-          </Button>
-        </form>
-      )}
+      {/* 必點 / 避雷 */}
+      <MustSkipInput
+        look={MUST_LOOK}
+        items={draft.dishes}
+        max={MAX_MUST}
+        placeholder="例如 豚骨拉麵"
+        hint="下次一定要點的"
+        onAdd={(n) => setDraft({ ...draft, dishes: [...draft.dishes, n], skips: draft.skips.filter((x) => x !== n) })}
+        onRemove={(n) => setDraft({ ...draft, dishes: draft.dishes.filter((x) => x !== n) })}
+      />
+      <MustSkipInput
+        look={SKIP_LOOK}
+        items={draft.skips}
+        max={MAX_SKIP}
+        placeholder="例如 奶茶太甜、假日排很久"
+        hint="可以跳過、要注意的"
+        onAdd={(n) => setDraft({ ...draft, skips: [...draft.skips, n], dishes: draft.dishes.filter((x) => x !== n) })}
+        onRemove={(n) => setDraft({ ...draft, skips: draft.skips.filter((x) => x !== n) })}
+      />
 
       {/* Notes */}
       <label className="mt-5 block">

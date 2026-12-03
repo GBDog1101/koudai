@@ -45,22 +45,27 @@ export interface Visit {
   private_note: string | null;
   label_ids: number[];
   attribute_ids: number[];
+  /** 必點 */
   dishes: string[];
+  /** 避雷 */
+  skips: string[];
   companion_ids: string[];
   photos: VisitPhoto[];
   created_at: string;
 }
 
+export type DishKind = "must" | "skip";
+
 const VISIT_COLUMNS =
   "id, user_id, ranking_id, place_id, visited_on, price_band, public_note, created_at," +
   " visit_private_notes(body), visit_labels(label_id), visit_attributes(attribute_id)," +
-  " visit_dishes(dish_name), visit_companions(companion_user_id), visit_photos(id, storage_path, sort_order)";
+  " visit_dishes(dish_name, kind), visit_companions(companion_user_id), visit_photos(id, storage_path, sort_order)";
 
-type Row = Omit<Visit, "private_note" | "label_ids" | "attribute_ids" | "dishes" | "companion_ids" | "photos"> & {
+type Row = Omit<Visit, "private_note" | "label_ids" | "attribute_ids" | "dishes" | "skips" | "companion_ids" | "photos"> & {
   visit_private_notes: { body: string } | { body: string }[] | null;
   visit_labels: { label_id: number }[];
   visit_attributes: { attribute_id: number }[];
-  visit_dishes: { dish_name: string }[];
+  visit_dishes: { dish_name: string; kind: DishKind }[];
   visit_companions: { companion_user_id: string }[];
   visit_photos: VisitPhoto[];
 };
@@ -79,7 +84,8 @@ function toVisit(r: Row): Visit {
     private_note: note?.body ?? null,
     label_ids: r.visit_labels.map((x) => x.label_id),
     attribute_ids: r.visit_attributes.map((x) => x.attribute_id),
-    dishes: r.visit_dishes.map((x) => x.dish_name),
+    dishes: r.visit_dishes.filter((x) => x.kind !== "skip").map((x) => x.dish_name),
+    skips: r.visit_dishes.filter((x) => x.kind === "skip").map((x) => x.dish_name),
     companion_ids: r.visit_companions.map((x) => x.companion_user_id),
     photos: [...r.visit_photos].sort((a, b) => a.sort_order - b.sort_order),
   };
@@ -110,6 +116,7 @@ export interface DetailsDraft {
   label_ids: number[];
   attribute_ids: number[];
   dishes: string[];
+  skips: string[];
   companion_ids: string[];
 }
 
@@ -122,6 +129,7 @@ export function draftFrom(v: Visit): DetailsDraft {
     label_ids: v.label_ids,
     attribute_ids: v.attribute_ids,
     dishes: v.dishes,
+    skips: v.skips,
     companion_ids: v.companion_ids,
   };
 }
@@ -153,23 +161,40 @@ export async function saveDetails(supabase: SupabaseClient, before: Visit, d: De
     if (removed.length) check(await supabase.from(table).delete().eq("visit_id", id).in(column, removed));
     if (added.length) check(await supabase.from(table).insert(added.map((x) => ({ visit_id: id, [column]: x }))));
   }
+  // 必點 and 避雷 share one table (a name can only be one of them per visit). Remove first, then add,
+  // so moving a name from 必點 to 避雷 works.
+  async function syncDishes(was: Visit, now: DetailsDraft) {
+    const key = (kind: DishKind, name: string) => `${kind}\u0000${name}`;
+    const before = new Set([...was.dishes.map((n) => key("must", n)), ...was.skips.map((n) => key("skip", n))]);
+    const after = new Map<string, { dish_name: string; kind: DishKind }>();
+    for (const n of now.dishes) after.set(key("must", n), { dish_name: n, kind: "must" });
+    for (const n of now.skips) after.set(key("skip", n), { dish_name: n, kind: "skip" });
+    const removed = [...before].filter((k) => !after.has(k)).map((k) => k.split("\u0000")[1]);
+    const added = [...after.entries()].filter(([k]) => !before.has(k)).map(([, row]) => ({ visit_id: id, ...row }));
+    if (removed.length) check(await supabase.from("visit_dishes").delete().eq("visit_id", id).in("dish_name", removed));
+    if (added.length) check(await supabase.from("visit_dishes").insert(added));
+  }
+
   await sync("visit_labels", "label_id", before.label_ids, d.label_ids);
   await sync("visit_attributes", "attribute_id", before.attribute_ids, d.attribute_ids);
-  await sync("visit_dishes", "dish_name", before.dishes, d.dishes);
+  await syncDishes(before, d);
   await sync("visit_companions", "companion_user_id", before.companion_ids, d.companion_ids);
 }
 
 export interface PlaceSummary {
   attributes: { id: number; name: string; users: number }[];
   labels: { id: number; name: string; users: number }[];
+  /** 大家必點 */
   dishes: { name: string; users: number }[];
+  /** 避雷 (only once ≥ 2 people said it, or the place has one logger) */
+  skips?: { name: string; users: number }[];
   price_band: string | null;
 }
 
 /** Counts from everyone's visits (no names or notes), for the place card. */
 export async function loadPlaceSummary(supabase: SupabaseClient, placeId: string): Promise<PlaceSummary> {
   const { data } = await supabase.rpc("place_summary", { p_place: placeId });
-  return (data as PlaceSummary) ?? { attributes: [], labels: [], dishes: [], price_band: null };
+  return (data as PlaceSummary) ?? { attributes: [], labels: [], dishes: [], skips: [], price_band: null };
 }
 
 export interface PlaceFacts {

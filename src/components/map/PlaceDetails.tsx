@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { MUST_LOOK, MustSkipLines, SKIP_LOOK } from "@/components/MustSkip";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import {
   loadPlaceSummary,
@@ -82,7 +83,9 @@ export function PlaceDetails({
   if (!visits) return <p className="mt-6 text-sm text-muted">載入中…</p>;
 
   const mine = visits.filter((v) => v.user_id === myUserId);
-  const friends = visits.filter((v) => v.user_id !== myUserId && (v.public_note || v.photos.length));
+  const friends = visits.filter(
+    (v) => v.user_id !== myUserId && (v.public_note || v.photos.length || v.dishes.length || v.skips.length),
+  );
   const labelName = (id: number) => labels.find((l) => l.id === id)?.name;
   const name = (id: string) => people.get(id)?.display_name ?? "朋友";
 
@@ -116,6 +119,46 @@ export function PlaceDetails({
 
   return (
     <div className="mt-6 border-t border-divider pt-5">
+      {/* 大家必點 / 避雷 first: what to order (and skip) is the most useful thing on the card. */}
+      {summary && (summary.dishes.length > 0 || (summary.skips?.length ?? 0) > 0) && (
+        <section className="mb-6 flex flex-col gap-3">
+          {summary.dishes.length > 0 && (
+            <div>
+              <p className="section-label mb-2">大家必點</p>
+              <div className="flex flex-wrap gap-2">
+                {summary.dishes.map((d) => (
+                  <span
+                    key={d.name}
+                    className="rounded-full px-3 py-1.5 text-sm"
+                    style={{ background: MUST_LOOK.bg, color: MUST_LOOK.fg }}
+                  >
+                    {d.name}
+                    {d.users > 1 && <span className="opacity-70"> · {d.users}</span>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {(summary.skips?.length ?? 0) > 0 && (
+            <div>
+              <p className="section-label mb-2">避雷</p>
+              <div className="flex flex-wrap gap-2">
+                {summary.skips!.map((d) => (
+                  <span
+                    key={d.name}
+                    className="rounded-full px-3 py-1.5 text-sm"
+                    style={{ background: SKIP_LOOK.bg, color: SKIP_LOOK.fg }}
+                  >
+                    {d.name}
+                    {d.users > 1 && <span className="opacity-70"> · {d.users}</span>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {mine.length > 0 && (
         <section>
           <p className="section-label mb-3">我的造訪 {mine.length}</p>
@@ -130,7 +173,9 @@ export function PlaceDetails({
                     )}
                   </p>
                   <button onClick={() => onEditVisit(v)} className="min-h-11 px-2 text-sm text-muted underline">
-                    {v.public_note || v.photos.length || v.label_ids.length ? "編輯" : "補充細節"}
+                    {v.public_note || v.photos.length || v.label_ids.length || v.dishes.length || v.skips.length
+                      ? "編輯"
+                      : "補充細節"}
                   </button>
                 </div>
                 {v.public_note && <p className="text-sm">「{v.public_note}」</p>}
@@ -139,10 +184,9 @@ export function PlaceDetails({
                     <span className="font-bold">私人</span> {v.private_note}
                   </p>
                 )}
-                {(v.label_ids.length > 0 || v.dishes.length > 0) && (
-                  <p className="mt-1 text-xs text-muted">
-                    {[...v.label_ids.map(labelName), ...v.dishes.map((d) => `最愛 ${d}`)].filter(Boolean).join(" · ")}
-                  </p>
+                <MustSkipLines must={v.dishes} skip={v.skips} className="mt-1" />
+                {v.label_ids.length > 0 && (
+                  <p className="mt-1 text-xs text-muted">{v.label_ids.map(labelName).filter(Boolean).join(" · ")}</p>
                 )}
                 <Photos v={v} />
               </li>
@@ -164,6 +208,7 @@ export function PlaceDetails({
                     <span className="text-muted"> · {v.visited_on.replaceAll("-", "/")}</span>
                   </p>
                   {v.public_note && <p className="text-sm">「{v.public_note}」</p>}
+                  <MustSkipLines must={v.dishes} skip={v.skips} className="mt-1" />
                   <Photos v={v} />
                 </div>
               </li>
@@ -172,19 +217,6 @@ export function PlaceDetails({
         </section>
       )}
 
-      {summary && summary.dishes.length > 0 && (
-        <section className="mt-6">
-          <p className="section-label mb-3">大家最愛</p>
-          <div className="flex flex-wrap gap-2">
-            {summary.dishes.map((d) => (
-              <span key={d.name} className="rounded-full bg-bg px-3 py-1.5 text-sm">
-                {d.name}
-                {d.users > 1 && <span className="text-muted"> · {d.users}</span>}
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
       {viewer && <PhotoViewer urls={viewer.urls} start={viewer.start} onClose={() => setViewer(null)} />}
     </div>
   );

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Avatar from "@/components/Avatar";
+import { MustSkipLines } from "@/components/MustSkip";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { TierBadge, useTierPack } from "@/components/TierBadge";
 import { Card } from "@/components/ui";
@@ -160,7 +161,7 @@ export default function VisitCard({
       )}
 
       {v.note && <p className="mt-3 text-sm">「{v.note}」</p>}
-      {v.dishes.length > 0 && <p className="mt-2 text-xs text-muted">最愛 {v.dishes.join("、")}</p>}
+      <MustSkipLines must={v.dishes} skip={v.skips} className="mt-2" />
 
       {/* Reactions + comments */}
       <div className="mt-3 flex items-center gap-1 text-sm text-muted">

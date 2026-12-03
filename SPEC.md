@@ -121,7 +121,7 @@ Rankings are always within one subcategory (ramen vs ramen).
 - `visit_companions`: visit_id, companion_user_id (friends tagged; they get a notification and may confirm)
 - `visit_labels`: visit_id, label_id
 - `visit_attributes`: visit_id, attribute_id
-- `visit_dishes`: visit_id, dish_name (text)
+- `visit_dishes`: visit_id, dish_name (text), kind (`must` = 必點, `skip` = 避雷)
 - `visit_photos`: id, visit_id, storage_path, sort_order (Supabase Storage bucket; resize to max 1600px; strip location metadata from photos before upload)
 - `want_to_go`: user_id, place_id, created_at. Primary key (user_id, place_id).
 - `lists`: id, owner_id, title, visibility, created_at; `list_items`: list_id, place_id, sort_order; `list_editors`: list_id, user_id (co-editing)
@@ -172,14 +172,14 @@ Pure, unit-tested functions in `lib/ranking.ts`; colors and label packs in `lib/
   - Buttons: 導航 (Apple Maps / Google Maps / copy address), 電話, 訂位 (if a booking link exists)
   - Not logged yet: friends' average score + one friend quote; primary 「我去過,記錄」, secondary 「想去」 (bookmark toggle)
   - Logged: my score + rank text, friends' average, my note; buttons 「又去了一次」 and 「看{細項}排名」
-  - Further down (scroll): my visits timeline, friends' notes, photos, popular dishes (counted from everyone's 最愛餐點)
+  - Further down (scroll): 大家必點 and 避雷 first (避雷 only once ≥ 2 people said it, or one person has logged the place), then my visits timeline, friends' notes with their 必點/避雷, photos
 - **Filter sheet**: 條件 (營業中, 有插座, 不限時, 寵物友善, 人均 500 內, 朋友去過), 我的分數 (不限 / 8.0 以上 / 8.5 以上), 顯示 (還沒記錄的地方 on/off); 清除 / 顯示 N 個地方.
 
 ### Logging flow (sheets over the map; the map stays visible behind)
 - **記錄 sheet**: place name + area; 類別 chips (pre-filled from the place); 細項 chips (+其他); 評級 (S / A / B / C / D with short hints); button 「完成記錄」, plus 「和同一層的 N 個地方比一比」 when the tier already has places. Note under the button: details can be added after ranking.
 - **Compare sheet**: 「拉麵 · 2 / 3」, question 你比較喜歡哪一個?, the new place (ink border) vs an existing place (with its tier stamp), 「很難比,差不多」.
 - **Done + 補充細節 sheet**: tier stamp (lands with a small stamp animation), 「{名稱} 已收進口袋」, rank sentence, then an optional details card:
-  - 照片 (up to 10), 和誰去 (friend chips), 造訪日期 (今天 / 昨天 / 選擇日期), 標籤, category attributes, 人均消費, 最愛餐點, 筆記(朋友看得到), 私人筆記(只有你看得到)
+  - 照片 (up to 10), 和誰去 (friend chips), 造訪日期 (今天 / 昨天 / 選擇日期), 標籤, category attributes, 人均消費, 必點 (up to 5) and 避雷 (up to 3) as short tags, 筆記(朋友看得到), 私人筆記(只有你看得到)
   - Buttons: 稍後再補 / 完成
 - On completion: return to the map with the place card open, the new score badge on the map, and a toast showing stamp progress (「公館 集章 4 / 5」 or 「收集到『公館』章!」).
 
@@ -189,7 +189,7 @@ Logging can also start from: the 動態 feed (「我也去過」 on a friend's p
 - Serif 口袋 title + notifications; search field (places, friends, labels)
 - Chips: 朋友推薦 · 附近 · 本週熱門
 - 「問朋友:今天吃什麼?」 composer → question post; friends answer with places
-- Visit cards: friend + companions (「和 小安、Yuki」) + time; category line; serif place name; score ring; photos; labels; note in 「」; 最愛 dishes; reactions and comment count; buttons 想去/已存 and 我也去過 / 我的紀錄
+- Visit cards: friend + companions (「和 小安、Yuki」) + time; category line; serif place name; score ring; photos; labels; note in 「」; 必點 / 避雷 lines (green / orange); reactions and comment count; buttons 想去/已存 and 我也去過 / 我的紀錄
 - 「分享到 LINE」 on cards and lists (LINE share URL scheme; no in-app chat)
 
 ### 口袋 (My lists)

@@ -26,7 +26,7 @@ export async function collectMyData(supabase: SupabaseClient, userId: string) {
         supabase
           .from("visits")
           .select(
-            "*, place:places(name, area), private_note:visit_private_notes(body), dishes:visit_dishes(dish_name)," +
+            "*, place:places(name, area), private_note:visit_private_notes(body), dishes:visit_dishes(dish_name, kind)," +
               " labels:visit_labels(label:labels(name)), attributes:visit_attributes(attribute:attributes(name))," +
               " companions:visit_companions(companion_user_id, confirmed), photos:visit_photos(storage_path, sort_order)",
           )

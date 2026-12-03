@@ -21,7 +21,10 @@ export interface FeedVisit {
   created_at: string;
   place: { id: string; name: string; area: string | null; lat: number | null; lng: number | null };
   label_ids: number[];
+  /** 必點 */
   dishes: string[];
+  /** 避雷 */
+  skips: string[];
   companion_ids: string[];
   photo_paths: string[];
   reactions: string[]; // user ids who reacted
@@ -37,7 +40,7 @@ interface VisitRow {
   ranking: { id: string; subcategory_id: number; score: number | string };
   place: FeedVisit["place"];
   visit_labels: { label_id: number }[];
-  visit_dishes: { dish_name: string }[];
+  visit_dishes: { dish_name: string; kind: "must" | "skip" }[];
   visit_companions: { companion_user_id: string }[];
   visit_photos: { storage_path: string; sort_order: number }[];
   reactions: { user_id: string }[];
@@ -52,7 +55,7 @@ export async function loadFeedVisits(supabase: SupabaseClient, me: string, limit
       "id, user_id, public_note, visited_on, created_at," +
         " ranking:rankings!inner(id, subcategory_id, score)," +
         " place:places(id, name, area, lat, lng)," +
-        " visit_labels(label_id), visit_dishes(dish_name), visit_companions(companion_user_id)," +
+        " visit_labels(label_id), visit_dishes(dish_name, kind), visit_companions(companion_user_id)," +
         " visit_photos(storage_path, sort_order), reactions(user_id), comments(count)",
     )
     .neq("user_id", me)
@@ -71,7 +74,8 @@ export async function loadFeedVisits(supabase: SupabaseClient, me: string, limit
     created_at: v.created_at,
     place: v.place,
     label_ids: v.visit_labels.map((x) => x.label_id),
-    dishes: v.visit_dishes.map((x) => x.dish_name),
+    dishes: v.visit_dishes.filter((x) => x.kind !== "skip").map((x) => x.dish_name),
+    skips: v.visit_dishes.filter((x) => x.kind === "skip").map((x) => x.dish_name),
     companion_ids: v.visit_companions.map((x) => x.companion_user_id),
     photo_paths: [...v.visit_photos].sort((a, b) => a.sort_order - b.sort_order).map((p) => p.storage_path),
     reactions: v.reactions.map((r) => r.user_id),
